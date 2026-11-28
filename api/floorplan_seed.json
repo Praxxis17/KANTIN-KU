@@ -1,0 +1,414 @@
+{
+ "settings": {
+  "Kampus A": {
+   "cols": 27,
+   "rows": 11
+  },
+  "Kampus B": {
+   "cols": 24,
+   "rows": 10
+  },
+  "Kampus C": {
+   "cols": 24,
+   "rows": 11
+  }
+ },
+ "items": [
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": "A-01",
+   "label": "Kantin 1",
+   "x": 0,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": "A-02",
+   "label": "Kantin 2",
+   "x": 3,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": "A-03",
+   "label": "Kantin 3",
+   "x": 6,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": "A-04",
+   "label": "Kantin 4",
+   "x": 9,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": "A-05",
+   "label": "Kantin 5",
+   "x": 12,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": "A-06",
+   "label": "Kantin 6",
+   "x": 15,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": "A-07",
+   "label": "Kantin 7",
+   "x": 18,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": null,
+   "label": "Kantin 8",
+   "x": 21,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "stall",
+   "code": null,
+   "label": "Kantin 9",
+   "x": 24,
+   "y": 0,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus A",
+   "type": "door",
+   "code": null,
+   "label": "Pintu Masuk/Keluar",
+   "x": 0,
+   "y": 3,
+   "w": 5,
+   "h": 2,
+   "orient": "left"
+  },
+  {
+   "campus": "Kampus A",
+   "type": "door",
+   "code": null,
+   "label": "Pintu Masuk/Keluar",
+   "x": 22,
+   "y": 3,
+   "w": 5,
+   "h": 2,
+   "orient": "right"
+  },
+  {
+   "campus": "Kampus A",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 2,
+   "y": 5,
+   "w": 5,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus A",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 8,
+   "y": 5,
+   "w": 5,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus A",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 14,
+   "y": 5,
+   "w": 5,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus A",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 20,
+   "y": 5,
+   "w": 5,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus B",
+   "type": "stall",
+   "code": "B-01",
+   "label": "Kantin 1",
+   "x": 0,
+   "y": 0,
+   "w": 4,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus B",
+   "type": "stall",
+   "code": "B-02",
+   "label": "Kantin 2",
+   "x": 4,
+   "y": 0,
+   "w": 4,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus B",
+   "type": "stall",
+   "code": "B-03",
+   "label": "Kantin 3",
+   "x": 8,
+   "y": 0,
+   "w": 4,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus B",
+   "type": "stall",
+   "code": "B-04",
+   "label": "Kantin 4",
+   "x": 12,
+   "y": 0,
+   "w": 4,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus B",
+   "type": "stall",
+   "code": "B-06",
+   "label": "Kantin 5",
+   "x": 16,
+   "y": 0,
+   "w": 4,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus B",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 0,
+   "y": 4,
+   "w": 3,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus B",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 4,
+   "y": 4,
+   "w": 3,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus B",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 8,
+   "y": 4,
+   "w": 3,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus B",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 12,
+   "y": 4,
+   "w": 3,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus B",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 16,
+   "y": 4,
+   "w": 3,
+   "h": 6,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus B",
+   "type": "door",
+   "code": null,
+   "label": "Pintu Masuk/Keluar",
+   "x": 20,
+   "y": 4,
+   "w": 4,
+   "h": 5,
+   "orient": "down"
+  },
+  {
+   "campus": "Kampus C",
+   "type": "stall",
+   "code": "C-01",
+   "label": "Kantin 1",
+   "x": 11,
+   "y": 1,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus C",
+   "type": "stall",
+   "code": "C-02",
+   "label": "Kantin 2",
+   "x": 15,
+   "y": 1,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus C",
+   "type": "stall",
+   "code": "C-03",
+   "label": "Kantin 3",
+   "x": 19,
+   "y": 1,
+   "w": 3,
+   "h": 3,
+   "orient": ""
+  },
+  {
+   "campus": "Kampus C",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 0,
+   "y": 0,
+   "w": 4,
+   "h": 5,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus C",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 5,
+   "y": 0,
+   "w": 4,
+   "h": 5,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus C",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 0,
+   "y": 6,
+   "w": 4,
+   "h": 5,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus C",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 5,
+   "y": 6,
+   "w": 4,
+   "h": 5,
+   "orient": "v"
+  },
+  {
+   "campus": "Kampus C",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 10,
+   "y": 7,
+   "w": 4,
+   "h": 3,
+   "orient": "h"
+  },
+  {
+   "campus": "Kampus C",
+   "type": "tables",
+   "code": null,
+   "label": "Meja, Kursi",
+   "x": 15,
+   "y": 7,
+   "w": 4,
+   "h": 3,
+   "orient": "h"
+  },
+  {
+   "campus": "Kampus C",
+   "type": "door",
+   "code": null,
+   "label": "Pintu Masuk/Keluar",
+   "x": 20,
+   "y": 5,
+   "w": 4,
+   "h": 5,
+   "orient": "down"
+  }
+ ]
+}
