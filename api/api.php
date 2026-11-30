@@ -2,6 +2,10 @@
 require_once "config.php";
 require_once "floorplan.php";
 
+if (file_exists(__DIR__ . "/google_config.php")) {
+    require_once __DIR__ . "/google_config.php";
+}
+
 $action = $_GET['action'] ?? '';
 
 function getJsonInput() {
@@ -90,6 +94,106 @@ try {
                 "fullName" => $user['full_name'],
                 "role" => $user['role'],
                 "tenantId" => $user['tenant_id'] ? (int)$user['tenant_id'] : null
+            ]
+        ]);
+        exit;
+    }
+
+    // 2B. LOGIN / REGISTER VIA GOOGLE (KHUSUS PEMBELI)
+    if ($action === 'google_login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+        if (!defined('GOOGLE_CLIENT_ID') || empty(GOOGLE_CLIENT_ID)) {
+            http_response_code(500);
+            echo json_encode(["status" => "error", "message" => "GOOGLE_CLIENT_ID belum dikonfigurasi di server."]);
+            exit;
+        }
+
+        $in = getJsonInput();
+        $idToken = trim($in['credential'] ?? '');
+
+        if ($idToken === '') {
+            http_response_code(400);
+            echo json_encode(["status" => "error", "message" => "Token Google tidak ditemukan."]);
+            exit;
+        }
+
+        // Verifikasi token ke server Google
+        $verifyUrl = "https://oauth2.googleapis.com/tokeninfo?id_token=" . urlencode($idToken);
+        $ch = curl_init($verifyUrl);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode !== 200) {
+            http_response_code(401);
+            echo json_encode(["status" => "error", "message" => "Token Google tidak valid atau kedaluwarsa."]);
+            exit;
+        }
+
+        $payload = json_decode($response, true);
+        if (($payload['aud'] ?? '') !== GOOGLE_CLIENT_ID) {
+            http_response_code(401);
+            echo json_encode(["status" => "error", "message" => "Client ID tidak sesuai."]);
+            exit;
+        }
+
+        $googleId = $payload['sub'];
+        $email    = trim($payload['email'] ?? '');
+        $fullName = strtoupper(trim($payload['name'] ?? explode('@', $email)[0]));
+
+        // Cek apakah user sudah ada berdasarkan google_id atau email
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE google_id = ? OR LOWER(email) = LOWER(?) LIMIT 1");
+        $stmt->execute([$googleId, $email]);
+        $user = $stmt->fetch();
+
+        if ($user) {
+            // Tolak jika email terdaftar sebagai Penjual atau Admin
+            if ($user['role'] !== 'pembeli') {
+                http_response_code(403);
+                echo json_encode([
+                    "status" => "error",
+                    "message" => "Login Google hanya tersedia untuk akun Pembeli. Silakan masuk menggunakan username dan password."
+                ]);
+                exit;
+            }
+
+            if (empty($user['google_id'])) {
+                $upd = $pdo->prepare("UPDATE users SET google_id = ? WHERE id = ?");
+                $upd->execute([$googleId, $user['id']]);
+            }
+        } else {
+            // Buat username unik otomatis dan daftarkan khusus sebagai 'pembeli'
+            $baseUsername = preg_replace('/[^a-z0-9_]/', '', strtolower(explode('@', $email)[0]));
+            if ($baseUsername === '') $baseUsername = 'user';
+            $username = $baseUsername;
+            $counter = 1;
+
+            $chkUser = $pdo->prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1");
+            while (true) {
+                $chkUser->execute([$username]);
+                if (!$chkUser->fetch()) break;
+                $username = $baseUsername . $counter;
+                $counter++;
+            }
+
+            $ins = $pdo->prepare("INSERT INTO users (username, email, google_id, password_hash, full_name, role, tenant_id) VALUES (?, ?, ?, NULL, ?, 'pembeli', NULL)");
+            $ins->execute([$username, $email, $googleId, $fullName]);
+
+            $newId = (int)$pdo->lastInsertId();
+            $stmt = $pdo->prepare("SELECT * FROM users WHERE id = ? LIMIT 1");
+            $stmt->execute([$newId]);
+            $user = $stmt->fetch();
+        }
+
+        echo json_encode([
+            "status" => "ok",
+            "user" => [
+                "id"       => (int)$user['id'],
+                "username" => $user['username'],
+                "email"    => $user['email'],
+                "fullName" => $user['full_name'],
+                "role"     => 'pembeli',
+                "tenantId" => null
             ]
         ]);
         exit;
