@@ -2,6 +2,8 @@
 // KANTIN-KU — FULL-STACK FRONTEND TERHUBUNG KE PHP + MYSQL (PHPMYADMIN)
 // =========================================================================
 
+const GOOGLE_CLIENT_ID = '530561269307-10b0meddhntfs1s89httmm99rnjhohv9.apps.googleusercontent.com';
+
 let DB = {
   tenants: [],
   menus: [],
@@ -949,12 +951,12 @@ function renderLogin() {
     <div class="auth-wrapper">
       <div class="auth-left">
         <div>
-          <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:white;" onclick="navigate('landing')">&larr; Kembali ke Beranda</button>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:white;" onclick="navigate('landing')">← Kembali ke Beranda</button>
           <div style="margin-top:36px; font-size:12px; letter-spacing:1.2px; color:var(--yellow-400); font-weight:700;">RUANG RASA SIVITAS UNUSA</div>
           <h1>Satu akun.<br>Banyak cerita<br>di meja kantin.</h1>
           <p style="color:#d1fae5; max-width:400px;">Bagikan pengalaman, isi survei kepuasan, kelola menu tenant, dan bantu kantin kampus UNUSA terus berkembang.</p>
         </div>
-        <div style="font-size:12px; color:#a7f3d0;">KANTIN-KU &bull; Terhubung MySQL (phpMyAdmin).</div>
+        <div style="font-size:12px; color:#a7f3d0;">KANTIN-KU • Terhubung MySQL (phpMyAdmin).</div>
       </div>
 
       <div class="auth-right">
@@ -976,8 +978,17 @@ function renderLogin() {
             <label>Password *</label>
             <input class="input" type="password" id="login-pass" required placeholder="Masukkan password" />
           </div>
-          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Masuk ke Katalog &rarr;</button>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Masuk ke Katalog →</button>
         </form>
+
+        ${STATE.loginRole === 'pembeli' ? `
+          <div style="display:flex; align-items:center; gap:10px; margin:16px 0 12px; color:var(--text-muted); font-size:12px;">
+            <div style="flex:1; height:1px; background:var(--border);"></div>
+            <span>atau lanjutkan dengan</span>
+            <div style="flex:1; height:1px; background:var(--border);"></div>
+          </div>
+          <div id="google-signin-wrapper" style="display:flex; justify-content:center; min-height:42px;"></div>
+        ` : ''}
 
         <div style="text-align:center; margin-top:16px; font-size:14px; color:var(--text-muted);">
           Belum punya akun? <a style="color:var(--green-700); font-weight:700; cursor:pointer;" onclick="navigate('register')">Daftar Akun Sekarang</a>
@@ -996,6 +1007,22 @@ function renderLogin() {
   `;
 }
 
+function applyLoginSuccess(user) {
+  STATE.currentUser = user;
+  showToast(`Selamat datang, ${user.fullName}!`);
+  if (user.role === 'admin') {
+    navigate('admin');
+  } else if (user.role === 'penjual') {
+    navigate('seller');
+  } else if (STATE.pendingRedirect) {
+    const { view, params } = STATE.pendingRedirect;
+    STATE.pendingRedirect = null;
+    navigate(view, params);
+  } else {
+    navigate('landing');
+  }
+}
+
 async function doLogin(identifier, password, role) {
   try {
     const res = await fetch('api/api.php?action=login', {
@@ -1008,21 +1035,56 @@ async function doLogin(identifier, password, role) {
       showToast(data.message || 'Login gagal.');
       return;
     }
-    STATE.currentUser = data.user;
-    showToast(`Selamat datang, ${data.user.fullName}!`);
-    if (data.user.role === 'admin') {
-      navigate('admin');
-    } else if (data.user.role === 'penjual') {
-      navigate('seller');
-    } else if (STATE.pendingRedirect) {
-      const { view, params } = STATE.pendingRedirect;
-      STATE.pendingRedirect = null;
-      navigate(view, params);
-    } else {
-      navigate('landing');
-    }
+    applyLoginSuccess(data.user);
   } catch (err) {
     showToast('Gagal menghubungi server login.');
+  }
+}
+
+function initGoogleLoginButton(attempt = 0) {
+  const wrapper = document.getElementById('google-signin-wrapper');
+  if (!wrapper) return;
+
+  if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
+    if (attempt < 15) {
+      setTimeout(() => initGoogleLoginButton(attempt + 1), 200);
+    }
+    return;
+  }
+
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: handleGoogleCredentialResponse
+  });
+
+  wrapper.innerHTML = '';
+  google.accounts.id.renderButton(wrapper, {
+    theme: 'outline',
+    size: 'large',
+    text: 'continue_with',
+    shape: 'rectangular',
+    width: 320
+  });
+}
+
+async function handleGoogleCredentialResponse(response) {
+  try {
+    const res = await fetch('api/api.php?action=google_login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        credential: response.credential
+      })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok') {
+      showToast(data.message || 'Login dengan Google gagal.');
+      return;
+    }
+    applyLoginSuccess(data.user);
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menghubungi server untuk login Google.');
   }
 }
 
@@ -1700,7 +1762,10 @@ function exportMonevCSV() {
 function render() {
   const app = document.getElementById('app');
   switch (STATE.view) {
-    case 'login': app.innerHTML = renderLogin(); break;
+    case 'login':
+      app.innerHTML = renderLogin();
+      initGoogleLoginButton();
+      break;
     case 'register': app.innerHTML = renderRegister(); break;
     case 'tenant': app.innerHTML = renderTenantDetail(); break;
     case 'menu': app.innerHTML = renderMenuDetail(); break;
