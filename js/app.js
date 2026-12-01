@@ -2,6 +2,8 @@
 // KANTIN-KU — FULL-STACK FRONTEND TERHUBUNG KE PHP + MYSQL (PHPMYADMIN)
 // =========================================================================
 
+const GOOGLE_CLIENT_ID = '530561269307-10b0meddhntfs1s89httmm99rnjhohv9.apps.googleusercontent.com';
+
 let DB = {
   tenants: [],
   menus: [],
@@ -31,7 +33,11 @@ const STATE = {
   selectedTenantId: savedSess.selectedTenantId || 1,
   selectedMenuId: savedSess.selectedMenuId || 1,
   reviewStarFilter: 0,
-  loginRole: 'pembeli',
+  navOpen: false,
+  history: savedSess.history || [],
+  monevTenantId: savedSess.monevTenantId || 1,
+  monevShowAll: false,
+  sellerEditMenuId: null,
   adminTab: savedSess.adminTab || 'tenants',
   adminCampusFilter: 'Semua',
   adminSelectedTenantId: savedSess.adminSelectedTenantId || 1,
@@ -49,7 +55,9 @@ function persistSession() {
     selectedMenuId: STATE.selectedMenuId,
     adminTab: STATE.adminTab,
     adminSelectedTenantId: STATE.adminSelectedTenantId,
-    sellerTab: STATE.sellerTab
+    sellerTab: STATE.sellerTab,
+    monevTenantId: STATE.monevTenantId,
+    history: STATE.history
   }));
 }
 
@@ -90,6 +98,7 @@ async function syncFromMySQL(shouldRender = true) {
       menuId: Number(r.menu_id),
       userName: r.user_name || 'Sivitas UNUSA',
       date: formatDateID(r.created_at),
+      ts: r.created_at || '',
       rating: Number(r.rating),
       rasa: r.rasa_makanan,
       penyajian: r.penyajian_makanan,
@@ -103,6 +112,8 @@ async function syncFromMySQL(shouldRender = true) {
       tenantId: Number(s.tenant_id),
       userName: s.user_name || 'Sivitas UNUSA',
       date: formatDateID(s.created_at),
+      ts: s.created_at || '',
+      answers: parseSurveyAnswers(s.jawaban),
       penyajian: Number(s.skor_penyajian),
       layanan: Number(s.skor_layanan),
       kebersihan: Number(s.skor_kebersihan),
@@ -129,6 +140,16 @@ async function syncFromMySQL(shouldRender = true) {
 }
 
 // ===== HELPERS =====
+function parseSurveyAnswers(raw) {
+  if (!raw) return {};
+  try {
+    const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const out = {};
+    Object.keys(obj || {}).forEach(k => { const v = Number(obj[k]); if (v >= 1 && v <= 5) out[k] = v; });
+    return out;
+  } catch { return {}; }
+}
+
 function formatRp(num) {
   return 'Rp' + Number(num || 0).toLocaleString('id-ID');
 }
@@ -183,12 +204,91 @@ function getTenantMenus(tenantId, onlyVerified = true) {
   return DB.menus.filter(m => m.tenantId === Number(tenantId) && (!onlyVerified || m.verified));
 }
 
+// ===== NAVIGASI & RIWAYAT (untuk tombol Kembali) =====
+function navSnapshot() {
+  return {
+    view: STATE.view,
+    adminTab: STATE.adminTab,
+    sellerTab: STATE.sellerTab,
+    selectedTenantId: STATE.selectedTenantId,
+    selectedMenuId: STATE.selectedMenuId,
+    monevTenantId: STATE.monevTenantId,
+    selectedCampus: STATE.selectedCampus
+  };
+}
+
+function pushHistory(prev) {
+  const last = STATE.history[STATE.history.length - 1];
+  if (last && JSON.stringify(last) === JSON.stringify(prev)) return;
+  STATE.history.push(prev);
+  if (STATE.history.length > 40) STATE.history.shift();
+}
+
 function navigate(view, params = {}) {
+  const prev = navSnapshot();
   Object.assign(STATE, params);
   STATE.view = view;
+  STATE.navOpen = false;
+  if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) pushHistory(prev);
   persistSession();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   render();
+}
+
+function setAdminTab(tab, params = {}) {
+  const prev = navSnapshot();
+  Object.assign(STATE, params);
+  STATE.adminTab = tab;
+  STATE.view = 'admin';
+  if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) pushHistory(prev);
+  persistSession();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  render();
+}
+
+function setSellerTab(tab, params = {}) {
+  const prev = navSnapshot();
+  Object.assign(STATE, params);
+  STATE.sellerTab = tab;
+  STATE.view = 'seller';
+  if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) pushHistory(prev);
+  persistSession();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  render();
+}
+
+function goBack() {
+  const prev = STATE.history.pop();
+  if (prev) {
+    Object.assign(STATE, prev);
+  } else {
+    const u = STATE.currentUser;
+    STATE.view = u && u.role === 'admin' ? 'admin' : u && u.role === 'penjual' ? 'seller' : 'landing';
+  }
+  STATE.navOpen = false;
+  STATE.editingMenuId = null;
+  STATE.sellerEditMenuId = null;
+  persistSession();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  render();
+}
+
+// Tombol kembali tampil di semua halaman kecuali halaman utama tanpa riwayat.
+function canShowBack() {
+  return STATE.history.length > 0 || !['landing', 'admin', 'seller'].includes(STATE.view);
+}
+
+function renderBackButton(extraClass = '') {
+  if (!canShowBack()) return '';
+  return `<button type="button" class="back-btn ${extraClass}" onclick="goBack()" aria-label="Kembali ke halaman sebelumnya"><span aria-hidden="true">&larr;</span> Kembali</button>`;
+}
+
+function toggleNav() {
+  STATE.navOpen = !STATE.navOpen;
+  const panel = document.querySelector('.nav-panel');
+  const burger = document.querySelector('.nav-burger');
+  if (panel) panel.classList.toggle('open', STATE.navOpen);
+  if (burger) burger.setAttribute('aria-expanded', String(STATE.navOpen));
 }
 
 function requireBuyerLogin(targetView, params = {}) {
@@ -197,7 +297,6 @@ function requireBuyerLogin(targetView, params = {}) {
     return;
   }
   STATE.pendingRedirect = { view: targetView, params };
-  STATE.loginRole = 'pembeli';
   showToast('Silakan masuk sebagai Pembeli untuk melanjutkan.');
   navigate('login');
 }
@@ -206,6 +305,8 @@ function logout() {
   STATE.currentUser = null;
   STATE.pendingRedirect = null;
   STATE.view = 'landing';
+  STATE.history = [];
+  STATE.navOpen = false;
   sessionStorage.removeItem('kanantin_session_v2');
   showToast('Anda telah keluar dari akun.');
   render();
@@ -224,30 +325,37 @@ function renderNavbar() {
             <span>Katalog Tenant Kantin UNUSA</span>
           </div>
         </div>
-        <nav class="nav-links">
-          <span class="nav-link ${STATE.view === 'landing' ? 'active' : ''}" onclick="navigate('landing')">Beranda</span>
-          <span class="nav-link" onclick="navigate('landing'); setTimeout(() => document.getElementById('denah-section')?.scrollIntoView({behavior:'smooth'}), 80)">Denah &amp; Tenant</span>
-          <span class="nav-link" onclick="navigate('landing'); setTimeout(() => document.getElementById('faq-section')?.scrollIntoView({behavior:'smooth'}), 80)">Tentang Katalog</span>
-          ${u && u.role === 'admin' ? `<span class="nav-link" onclick="navigate('admin')">Dashboard Admin</span>` : ''}
-          ${u && u.role === 'penjual' ? `<span class="nav-link" onclick="navigate('seller')">Dashboard Penjual</span>` : ''}
-        </nav>
-        <div class="nav-actions">
-          ${u ? `
-            <div class="user-pill">
-              <div class="avatar">${getInitials(u.fullName)}</div>
-              <div style="font-size:12px; line-height:1.2;">
-                <strong style="display:block; color:var(--green-900);">${escapeHtml(u.fullName)}</strong>
-                <span style="color:var(--text-muted); text-transform:capitalize;">${u.role}</span>
+        ${u ? '' : `<button type="button" class="btn btn-primary btn-sm nav-quick" onclick="navigate('login')">Masuk &rarr;</button>`}
+        <button type="button" class="nav-burger" onclick="toggleNav()" aria-label="Buka menu navigasi" aria-expanded="${STATE.navOpen}">
+          <span></span><span></span><span></span>
+        </button>
+        <div class="nav-panel ${STATE.navOpen ? 'open' : ''}">
+          <nav class="nav-links">
+            <span class="nav-link ${STATE.view === 'landing' ? 'active' : ''}" onclick="navigate('landing')">Beranda</span>
+            <span class="nav-link" onclick="navigate('landing'); setTimeout(() => document.getElementById('denah-section')?.scrollIntoView({behavior:'smooth'}), 80)">Denah &amp; Tenant</span>
+            <span class="nav-link" onclick="navigate('landing'); setTimeout(() => document.getElementById('faq-section')?.scrollIntoView({behavior:'smooth'}), 80)">Tentang Katalog</span>
+            ${u && u.role === 'admin' ? `<span class="nav-link" onclick="navigate('admin')">Dashboard Admin</span>` : ''}
+            ${u && u.role === 'penjual' ? `<span class="nav-link" onclick="navigate('seller')">Dashboard Penjual</span>` : ''}
+          </nav>
+          <div class="nav-actions">
+            ${u ? `
+              <div class="user-pill">
+                <div class="avatar">${getInitials(u.fullName)}</div>
+                <div style="font-size:12px; line-height:1.2; min-width:0;">
+                  <strong style="display:block; color:var(--green-900); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(u.fullName)}</strong>
+                  <span style="color:var(--text-muted); text-transform:capitalize;">${u.role}</span>
+                </div>
               </div>
-            </div>
-            <button class="btn btn-outline btn-sm" onclick="logout()">Keluar</button>
-          ` : `
-            <button class="btn btn-outline btn-sm" onclick="navigate('register')">Daftar Akun</button>
-            <button class="btn btn-primary btn-sm" onclick="navigate('login')">Masuk &rarr;</button>
-          `}
+              <button class="btn btn-outline btn-sm" onclick="logout()">Keluar</button>
+            ` : `
+              <button class="btn btn-outline btn-sm" onclick="navigate('register')">Daftar Akun</button>
+              <button class="btn btn-primary btn-sm nav-login-desktop" onclick="navigate('login')">Masuk &rarr;</button>
+            `}
+          </div>
         </div>
       </div>
     </header>
+    ${canShowBack() ? `<div class="container back-bar">${renderBackButton()}</div>` : ''}
   `;
 }
 
@@ -273,13 +381,12 @@ function renderFooter() {
           <div>
             <strong style="color:var(--yellow-400); font-size:13px;">AKSES PENGGUNA</strong>
             <div style="margin-top:10px; display:flex; flex-direction:column; gap:6px; font-size:14px;">
-              <a style="cursor:pointer" onclick="STATE.loginRole='pembeli'; navigate('login')">Pembeli (Mahasiswa/Dosen/Karyawan)</a>
-              <a style="cursor:pointer" onclick="STATE.loginRole='penjual'; navigate('login')">Penjual Kantin</a>
-              <a style="cursor:pointer" onclick="STATE.loginRole='admin'; navigate('login')">Admin Kantin</a>
+              <a style="cursor:pointer" onclick="navigate('login')">Masuk ke Akun</a>
+              <a style="cursor:pointer" onclick="navigate('register')">Daftar Akun Baru</a>
             </div>
           </div>
         </div>
-        <div style="display:flex; justify-content:space-between; margin-top:20px; font-size:12px; color:#a7f3d0;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-top:20px; font-size:12px; color:#a7f3d0;">
           <span>&copy; 2026 KANTIN-KU — Katalog Tenant Kantin UNUSA</span>
           <span>Full-Stack PHP &amp; MySQL (phpMyAdmin)</span>
         </div>
@@ -715,10 +822,6 @@ function renderReviewForm() {
   return `
     ${renderNavbar()}
     <div class="container section" style="max-width:820px;">
-      <div class="breadcrumb">
-        <a onclick="navigate('menu', { selectedMenuId: ${menu.id} })">&larr; Kembali ke Detail Menu</a>
-      </div>
-
       <div class="card" style="padding:30px;">
         <span class="badge badge-green" style="margin-bottom:10px;">FORMULIR ULASAN MENU</span>
         <h2 style="color:var(--green-900); margin-bottom:4px;">Ceritakan Pengalamanmu</h2>
@@ -834,75 +937,49 @@ async function submitReview(e) {
 // ===== VIEW 5: FORM SURVEI KEPUASAN (KUISIONER GAYA GOOGLE FORM LIKERT 1-5) =====
 function renderSurveyForm() {
   const tenant = DB.tenants.find(t => t.id === Number(STATE.selectedTenantId)) || DB.tenants[0];
-  const questions = [
-    {
-      name: 'srv_penyajian',
-      text: 'Makanan dan minuman yang disajikan oleh tenant ini rapi, higienis, dan sesuai dengan harapan saya.'
-    },
-    {
-      name: 'srv_layanan',
-      text: 'Penjual di tenant ini melayani pembeli dengan ramah, sopan, dan komunikatif.'
-    },
-    {
-      name: 'srv_kebersihan',
-      text: 'Kebersihan stan tenant, peralatan makan, serta area sekitar terjaga dengan baik.'
-    },
-    {
-      name: 'srv_kecepatan',
-      text: 'Kecepatan penyajian dan pelayanan pesanan di tenant ini sudah memuaskan.'
-    }
-  ];
 
   return `
     ${renderNavbar()}
     <div class="container section">
       <div class="gform-wrap">
-        <div class="breadcrumb" style="margin-bottom:4px;">
-          <a onclick="navigate('tenant', { selectedTenantId: ${tenant.id} })">&larr; Kembali ke ${escapeHtml(tenant.name)}</a>
-        </div>
-
         <div class="gform-header-card">
           <span class="badge badge-yellow" style="margin-bottom:10px;">SURVEI KEPUASAN TENANT KANTIN</span>
-          <h2 style="color:var(--green-900); font-size:26px; margin-bottom:6px;">Evaluasi Layanan — ${escapeHtml(tenant.name)}</h2>
+          <h2 class="gform-title">Evaluasi Layanan — ${escapeHtml(tenant.name)}</h2>
           <p style="font-size:14px; color:var(--text-muted);">
-            ${escapeHtml(tenant.campus)} • Stan ${escapeHtml(tenant.code)}. Penilaian penyajian makanan, keramahan layanan, kebersihan, dan kecepatan pelayanan.
+            ${escapeHtml(tenant.campus)} • Stan ${escapeHtml(tenant.code)}. Penilaian kualitas makanan, harga, kebersihan, kecepatan, dan layanan tenant.
           </p>
           <div class="gform-legend">
             <strong>Keterangan Skala Penilaian:</strong><br>
-            1 = Sangat Tidak Setuju<br>
-            2 = Tidak Setuju<br>
-            3 = Netral<br>
-            4 = Setuju<br>
-            5 = Sangat Setuju
+            ${SURVEY_SCALE_LABELS.map((l, i) => `${i + 1} = ${l}`).join('<br>')}
           </div>
         </div>
 
         <form onsubmit="submitSurvey(event)" style="display:flex; flex-direction:column; gap:16px;">
-          ${questions.map(q => `
+          ${SURVEY_QUESTIONS.map(q => `
             <div class="gform-q-card">
-              <div class="gform-q-title">${q.text}<span class="req">*</span></div>
+              <div class="gform-q-title">${escapeHtml(q.text)}<span class="req">*</span></div>
               <div class="likert-scale">
                 ${[1, 2, 3, 4, 5].map(val => `
                   <label class="likert-option">
                     <span>${val}</span>
-                    <input type="radio" name="${q.name}" value="${val}" required />
+                    <input type="radio" name="${q.key}" value="${val}" required />
                   </label>
                 `).join('')}
               </div>
               <div class="likert-endpoints">
-                <span>Sangat Tidak Setuju</span>
-                <span>Sangat Setuju</span>
+                <span>${SURVEY_SCALE_LABELS[0]}</span>
+                <span>${SURVEY_SCALE_LABELS[4]}</span>
               </div>
             </div>
           `).join('')}
 
           <div class="gform-q-card">
-            <div class="gform-q-title">Saran &amp; Masukan untuk ${escapeHtml(tenant.name)}</div>
-            <textarea class="textarea" id="srv-saran" rows="3" style="width:100%;" placeholder="Tulis saran membangun untuk penyajian atau layanan tenant..."></textarea>
+            <div class="gform-q-title">Saran spesifik untuk ${escapeHtml(tenant.name)}</div>
+            <textarea class="textarea" id="srv-saran" rows="4" style="width:100%;" placeholder="Tulis saran yang membangun untuk tenant ini, misalnya menu, rasa, kebersihan, atau pelayanan..."></textarea>
           </div>
 
-          <div style="display:flex; gap:12px; justify-content:flex-end;">
-            <button type="button" class="btn btn-outline" onclick="navigate('tenant', { selectedTenantId: ${tenant.id} })">Batal</button>
+          <div class="gform-actions">
+            <button type="button" class="btn btn-outline" onclick="goBack()">Batal</button>
             <button type="submit" class="btn btn-primary btn-lg">✔ Kirim Survei Kepuasan</button>
           </div>
         </form>
@@ -914,9 +991,15 @@ function renderSurveyForm() {
 
 async function submitSurvey(e) {
   e.preventDefault();
-  const getRadio = (name) => {
-    const el = document.querySelector(`input[name="${name}"]:checked`);
-    return el ? Number(el.value) : 0;
+  const answers = {};
+  SURVEY_QUESTIONS.forEach(q => {
+    const el = document.querySelector(`input[name="${q.key}"]:checked`);
+    answers[q.key] = el ? Number(el.value) : 0;
+  });
+  // Skor kelompok (kompatibel dengan kolom lama di database) = rata-rata pertanyaan pada kelompok tsb.
+  const groupScore = (g) => {
+    const vals = SURVEY_QUESTIONS.filter(q => q.group === g).map(q => answers[q.key]).filter(v => v > 0);
+    return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 3;
   };
   try {
     const res = await fetch('api/api.php?action=add_survey', {
@@ -926,10 +1009,11 @@ async function submitSurvey(e) {
         tenantId: Number(STATE.selectedTenantId),
         userId: STATE.currentUser.id,
         userName: STATE.currentUser.fullName,
-        penyajian: getRadio('srv_penyajian'),
-        layanan: getRadio('srv_layanan'),
-        kebersihan: getRadio('srv_kebersihan'),
-        kecepatan: getRadio('srv_kecepatan'),
+        answers,
+        penyajian: groupScore('penyajian'),
+        layanan: groupScore('layanan'),
+        kebersihan: groupScore('kebersihan'),
+        kecepatan: groupScore('kecepatan'),
         saran: document.getElementById('srv-saran').value.trim() || '-'
       })
     });
@@ -949,94 +1033,136 @@ function renderLogin() {
     <div class="auth-wrapper">
       <div class="auth-left">
         <div>
-          <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:white;" onclick="navigate('landing')">&larr; Kembali ke Beranda</button>
-          <div style="margin-top:36px; font-size:12px; letter-spacing:1.2px; color:var(--yellow-400); font-weight:700;">RUANG RASA SIVITAS UNUSA</div>
+          ${renderBackButton('back-btn-light')}
+          <div class="auth-eyebrow">RUANG RASA SIVITAS UNUSA</div>
           <h1>Satu akun.<br>Banyak cerita<br>di meja kantin.</h1>
-          <p style="color:#d1fae5; max-width:400px;">Bagikan pengalaman, isi survei kepuasan, kelola menu tenant, dan bantu kantin kampus UNUSA terus berkembang.</p>
+          <p class="auth-lead">Bagikan pengalaman, isi survei kepuasan, kelola menu tenant, dan bantu kantin kampus UNUSA terus berkembang.</p>
         </div>
-        <div style="font-size:12px; color:#a7f3d0;">KANTIN-KU &bull; Terhubung MySQL (phpMyAdmin).</div>
+        <div class="auth-foot">KANTIN-KU • Terhubung MySQL (phpMyAdmin).</div>
       </div>
 
       <div class="auth-right">
         <h2 style="font-size:28px; color:var(--green-900); margin-bottom:6px;">Selamat Datang Kembali</h2>
-        <p style="font-size:14px; color:var(--text-muted);">Masuk ke KANTIN-KU. Pilih peran Anda untuk melanjutkan.</p>
-
-        <div class="role-selector">
-          <button type="button" class="role-btn ${STATE.loginRole === 'pembeli' ? 'active' : ''}" onclick="STATE.loginRole='pembeli'; render();">Pembeli</button>
-          <button type="button" class="role-btn ${STATE.loginRole === 'penjual' ? 'active' : ''}" onclick="STATE.loginRole='penjual'; render();">Penjual Kantin</button>
-          <button type="button" class="role-btn ${STATE.loginRole === 'admin' ? 'active' : ''}" onclick="STATE.loginRole='admin'; render();">Admin</button>
-        </div>
+        <p style="font-size:14px; color:var(--text-muted); margin-bottom:20px;">Masuk dengan username atau email Anda. Peran akun dikenali otomatis oleh sistem.</p>
 
         <form onsubmit="handleLogin(event)">
           <div class="form-group">
             <label>Username atau Email *</label>
-            <input class="input" id="login-user" required placeholder="Masukkan username atau email" />
+            <input class="input" id="login-user" required autocomplete="username" placeholder="Masukkan username atau email" />
           </div>
           <div class="form-group">
             <label>Password *</label>
-            <input class="input" type="password" id="login-pass" required placeholder="Masukkan password" />
+            <input class="input" type="password" id="login-pass" required autocomplete="current-password" placeholder="Masukkan password" />
           </div>
-          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Masuk ke Katalog &rarr;</button>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Masuk ke Katalog →</button>
         </form>
+
+        <div style="display:flex; align-items:center; gap:10px; margin:16px 0 12px; color:var(--text-muted); font-size:12px;">
+          <div style="flex:1; height:1px; background:var(--border);"></div>
+          <span>atau lanjutkan dengan</span>
+          <div style="flex:1; height:1px; background:var(--border);"></div>
+        </div>
+        <div id="google-signin-wrapper" style="display:flex; justify-content:center; min-height:42px;"></div>
 
         <div style="text-align:center; margin-top:16px; font-size:14px; color:var(--text-muted);">
           Belum punya akun? <a style="color:var(--green-700); font-weight:700; cursor:pointer;" onclick="navigate('register')">Daftar Akun Sekarang</a>
-        </div>
-
-        <div class="demo-box">
-          <h4>⚡ Akun Demo Cepat (Klik 1x untuk Masuk)</h4>
-          <div class="demo-pills">
-            <button type="button" class="btn btn-outline btn-sm" onclick="quickLogin('irsyad.prasista', '123456', 'pembeli')">Pembeli (Irsyad)</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="quickLogin('warungbusiti', '123456', 'penjual')">Penjual (Bu Siti)</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="quickLogin('adminkantin', 'admin123', 'admin')">Admin Kantin</button>
-          </div>
         </div>
       </div>
     </div>
   `;
 }
 
-async function doLogin(identifier, password, role) {
+function applyLoginSuccess(user) {
+  STATE.currentUser = user;
+  showToast(`Selamat datang, ${user.fullName}!`);
+  if (user.role === 'admin') {
+    navigate('admin');
+  } else if (user.role === 'penjual') {
+    navigate('seller');
+  } else if (STATE.pendingRedirect) {
+    const { view, params } = STATE.pendingRedirect;
+    STATE.pendingRedirect = null;
+    navigate(view, params);
+  } else {
+    navigate('landing');
+  }
+  // Setelah masuk, halaman login/daftar tidak perlu muncul lagi saat menekan Kembali.
+  STATE.history = (user.role === 'admin' || user.role === 'penjual')
+    ? []
+    : STATE.history.filter(h => h.view !== 'login' && h.view !== 'register');
+  persistSession();
+}
+
+async function doLogin(identifier, password) {
   try {
     const res = await fetch('api/api.php?action=login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifier, password, role })
+      body: JSON.stringify({ identifier, password })
     });
     const data = await res.json();
     if (data.status !== 'ok') {
       showToast(data.message || 'Login gagal.');
       return;
     }
-    STATE.currentUser = data.user;
-    showToast(`Selamat datang, ${data.user.fullName}!`);
-    if (data.user.role === 'admin') {
-      navigate('admin');
-    } else if (data.user.role === 'penjual') {
-      navigate('seller');
-    } else if (STATE.pendingRedirect) {
-      const { view, params } = STATE.pendingRedirect;
-      STATE.pendingRedirect = null;
-      navigate(view, params);
-    } else {
-      navigate('landing');
-    }
+    applyLoginSuccess(data.user);
   } catch (err) {
     showToast('Gagal menghubungi server login.');
   }
 }
 
-function quickLogin(username, password, role) {
-  STATE.loginRole = role;
-  doLogin(username, password, role);
+function initGoogleLoginButton(attempt = 0) {
+  const wrapper = document.getElementById('google-signin-wrapper');
+  if (!wrapper) return;
+
+  if (typeof google === 'undefined' || !google.accounts || !google.accounts.id) {
+    if (attempt < 15) {
+      setTimeout(() => initGoogleLoginButton(attempt + 1), 200);
+    }
+    return;
+  }
+
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: handleGoogleCredentialResponse
+  });
+
+  wrapper.innerHTML = '';
+  google.accounts.id.renderButton(wrapper, {
+    theme: 'outline',
+    size: 'large',
+    text: 'continue_with',
+    shape: 'rectangular',
+    width: Math.max(200, Math.min(320, wrapper.clientWidth || 320))
+  });
+}
+
+async function handleGoogleCredentialResponse(response) {
+  try {
+    const res = await fetch('api/api.php?action=google_login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        credential: response.credential
+      })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok') {
+      showToast(data.message || 'Login dengan Google gagal.');
+      return;
+    }
+    applyLoginSuccess(data.user);
+  } catch (err) {
+    console.error(err);
+    showToast('Gagal menghubungi server untuk login Google.');
+  }
 }
 
 function handleLogin(e) {
   e.preventDefault();
   doLogin(
     document.getElementById('login-user').value.trim(),
-    document.getElementById('login-pass').value,
-    STATE.loginRole
+    document.getElementById('login-pass').value
   );
 }
 
@@ -1046,12 +1172,12 @@ function renderRegister() {
     <div class="auth-wrapper">
       <div class="auth-left">
         <div>
-          <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:white;" onclick="navigate('landing')">&larr; Kembali ke Beranda</button>
-          <div style="margin-top:36px; font-size:12px; letter-spacing:1.2px; color:var(--yellow-400); font-weight:700;">DAFTAR AKUN BARU</div>
+          ${renderBackButton('back-btn-light')}
+          <div class="auth-eyebrow">DAFTAR AKUN BARU</div>
           <h1>Bergabung dengan<br>komunitas rasa<br>UNUSA.</h1>
-          <p style="color:#d1fae5; max-width:400px;">Daftar sebagai Pembeli untuk memberi ulasan &amp; survei kepuasan, atau sebagai Penjual Kantin untuk mengelola menu stan Anda.</p>
+          <p class="auth-lead">Daftar sebagai Pembeli untuk memberi ulasan &amp; survei kepuasan, atau sebagai Penjual Kantin untuk mengelola menu stan Anda.</p>
         </div>
-        <div style="font-size:12px; color:#a7f3d0;">Akun baru langsung tersimpan di tabel users (phpMyAdmin).</div>
+        <div class="auth-foot">Akun baru langsung tersimpan di tabel users (phpMyAdmin).</div>
       </div>
 
       <div class="auth-right">
@@ -1062,7 +1188,7 @@ function renderRegister() {
           <div class="form-group"><label>Nama Lengkap *</label><input class="input" id="reg-name" required placeholder="Contoh: Irsyad Prasista R." /></div>
           <div class="form-group"><label>Email / Gmail Pribadi *</label><input class="input" type="email" id="reg-email" required placeholder="nama@gmail.com" /></div>
           <div class="form-group"><label>Username *</label><input class="input" id="reg-username" required placeholder="Contoh: irsyad.unusa" /></div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-row-2">
             <div class="form-group"><label>Password Baru *</label><input class="input" type="password" id="reg-pass" required minlength="6" placeholder="Min. 6 karakter" /></div>
             <div class="form-group"><label>Validasi Password *</label><input class="input" type="password" id="reg-pass2" required minlength="6" placeholder="Ulangi password" /></div>
           </div>
@@ -1114,7 +1240,6 @@ async function handleRegister(e) {
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message);
-    STATE.loginRole = role;
     showToast('✔ Registrasi berhasil! Silakan masuk dengan akun baru Anda.');
     navigate('login');
   } catch (err) {
@@ -1130,6 +1255,7 @@ function renderSellerDashboard() {
   const myMenus = DB.menus.filter(m => m.tenantId === tenant.id);
   const myReviews = getTenantReviews(tenant.id);
   const mySurveys = DB.surveys.filter(s => s.tenantId === tenant.id);
+  const editMenu = STATE.sellerEditMenuId ? myMenus.find(m => m.id === Number(STATE.sellerEditMenuId) && m.verified) || null : null;
 
   return `
     <div class="dashboard-shell">
@@ -1143,9 +1269,9 @@ function renderSellerDashboard() {
             </div>
           </div>
           <div class="sidebar-nav">
-            <div class="sidebar-item ${STATE.sellerTab === 'menus' ? 'active' : ''}" onclick="STATE.sellerTab='menus'; persistSession(); render();">🍽️ Menu Tenant Saya</div>
-            <div class="sidebar-item ${STATE.sellerTab === 'add' ? 'active' : ''}" onclick="STATE.sellerTab='add'; persistSession(); render();">➕ Ajukan Menu Baru</div>
-            <div class="sidebar-item ${STATE.sellerTab === 'reviews' ? 'active' : ''}" onclick="STATE.sellerTab='reviews'; persistSession(); render();">⭐ Ulasan &amp; Survei</div>
+            <div class="sidebar-item ${STATE.sellerTab === 'menus' || (STATE.sellerTab === 'add' && editMenu) ? 'active' : ''}" onclick="setSellerTab('menus', { sellerEditMenuId: null })">🍽️ Menu Tenant Saya</div>
+            <div class="sidebar-item ${STATE.sellerTab === 'add' && !editMenu ? 'active' : ''}" onclick="setSellerTab('add', { sellerEditMenuId: null })">➕ Ajukan Menu Baru</div>
+            <div class="sidebar-item ${STATE.sellerTab === 'reviews' || STATE.sellerTab === 'survey-recap' ? 'active' : ''}" onclick="setSellerTab('reviews')">⭐ Ulasan &amp; Survei</div>
           </div>
         </div>
         <div>
@@ -1155,10 +1281,11 @@ function renderSellerDashboard() {
       </aside>
 
       <main class="dash-main">
+        ${renderBackButton('back-btn-dash')}
         <div style="margin-bottom:24px;">
           <span class="badge badge-green">${escapeHtml(tenant.campus)} • Stan ${escapeHtml(tenant.code)}</span>
-          <h1 style="font-size:26px; color:var(--green-900); margin-top:4px;">${escapeHtml(tenant.name)}</h1>
-          <p style="font-size:14px; color:var(--text-muted);">Pengelola: ${escapeHtml(u.fullName)} &bull; Menu baru yang diajukan langsung masuk ke database dan menunggu verifikasi Admin.</p>
+          <h1 class="dash-title">${escapeHtml(tenant.name)}</h1>
+          <p style="font-size:14px; color:var(--text-muted);">Pengelola: ${escapeHtml(u.fullName)} &bull; Menu baru yang diajukan langsung masuk ke database dan menunggu verifikasi Admin. Menu yang sudah terverifikasi dapat Anda edit kapan saja.</p>
         </div>
 
         <div class="kpi-grid">
@@ -1169,7 +1296,7 @@ function renderSellerDashboard() {
         </div>
 
         ${STATE.sellerTab === 'menus' ? `
-          <div class="table-wrap">
+          <div class="table-wrap scroll-x">
             <table>
               <thead><tr><th>Menu</th><th>Kategori</th><th>Harga</th><th>Status Verifikasi</th><th>Aksi</th></tr></thead>
               <tbody>
@@ -1179,7 +1306,12 @@ function renderSellerDashboard() {
                     <td>${escapeHtml(m.category)}</td>
                     <td><strong>${formatRp(m.price)}</strong></td>
                     <td><span class="badge ${m.verified ? 'badge-green' : 'badge-yellow'}">${m.verified ? 'Terverifikasi (Aktif)' : 'Menunggu Verifikasi Admin'}</span></td>
-                    <td><button type="button" class="btn btn-danger btn-sm" onclick="deleteMenu(${m.id})">Hapus</button></td>
+                    <td style="white-space:nowrap;">
+                      ${m.verified
+                        ? `<button type="button" class="btn btn-outline btn-sm" onclick="setSellerTab('add', { sellerEditMenuId: ${m.id} })">✎ Edit</button>`
+                        : `<button type="button" class="btn btn-outline btn-sm" disabled title="Menu bisa diedit setelah diverifikasi Admin" style="opacity:.5; cursor:not-allowed;">✎ Edit</button>`}
+                      <button type="button" class="btn btn-danger btn-sm" onclick="deleteMenu(${m.id})">Hapus</button>
+                    </td>
                   </tr>
                 `).join('') || `<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Belum ada menu.</td></tr>`}
               </tbody>
@@ -1187,32 +1319,29 @@ function renderSellerDashboard() {
           </div>
         ` : STATE.sellerTab === 'add' ? `
           <div class="card" style="max-width:640px;">
-            <h3 style="color:var(--green-900); margin-bottom:6px;">Formulir Pengajuan Menu Baru</h3>
-            <p style="font-size:13px; color:var(--text-muted); margin-bottom:18px;">Menu baru akan disimpan ke tabel <code>menus</code> di phpMyAdmin dengan status <em>Menunggu Verifikasi</em>.</p>
+            <h3 style="color:var(--green-900); margin-bottom:6px;">${editMenu ? 'Edit Menu' : 'Formulir Pengajuan Menu Baru'}</h3>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:18px;">${editMenu
+              ? 'Perubahan pada menu yang sudah terverifikasi langsung tersimpan ke database dan tampil di katalog.'
+              : 'Menu baru akan disimpan ke tabel <code>menus</code> di phpMyAdmin dengan status <em>Menunggu Verifikasi</em>.'}</p>
             <form onsubmit="submitSellerMenu(event, ${tenant.id})">
-              <div class="form-group"><label>Nama Menu *</label><input class="input" id="sm-name" required placeholder="Contoh: Nasi Bebek Sinjay" /></div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="form-group"><label>Nama Menu *</label><input class="input" id="sm-name" required placeholder="Contoh: Nasi Bebek Sinjay" value="${editMenu ? escapeHtml(editMenu.name) : ''}" /></div>
+              <div class="form-row-2">
                 <div class="form-group">
                   <label>Kategori *</label>
-                  <select class="select" id="sm-cat"><option>Makanan</option><option>Minuman</option><option>Jajan</option></select>
+                  <select class="select" id="sm-cat">${['Makanan', 'Minuman', 'Jajan'].map(c => `<option ${editMenu && editMenu.category === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
                 </div>
-                <div class="form-group"><label>Harga (Rp) *</label><input class="input" type="number" id="sm-price" required placeholder="15000" /></div>
+                <div class="form-group"><label>Harga (Rp) *</label><input class="input" type="number" min="0" id="sm-price" required placeholder="15000" value="${editMenu ? editMenu.price : ''}" /></div>
               </div>
-              <div class="form-group"><label>Deskripsi Menu *</label><textarea class="textarea" id="sm-desc" rows="3" required placeholder="Jelaskan rasa, bahan utama, atau porsi..."></textarea></div>
-              <button type="submit" class="btn btn-primary">Kirim ke Admin untuk Verifikasi</button>
+              <div class="form-group"><label>Deskripsi Menu *</label><textarea class="textarea" id="sm-desc" rows="3" required placeholder="Jelaskan rasa, bahan utama, atau porsi...">${editMenu ? escapeHtml(editMenu.desc) : ''}</textarea></div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">${editMenu ? '✔ Simpan Perubahan' : 'Kirim ke Admin untuk Verifikasi'}</button>
+                ${editMenu ? `<button type="button" class="btn btn-outline" onclick="goBack()">Batal</button>` : ''}
+              </div>
             </form>
           </div>
-        ` : `
-          <div class="card">
-            <h3 style="color:var(--green-900); margin-bottom:14px;">Ulasan &amp; Survei Terbaru (${myReviews.length} ulasan, ${mySurveys.length} survei)</h3>
-            ${myReviews.map(r => `
-              <div style="padding:12px 0; border-bottom:1px solid var(--border);">
-                <strong>${escapeHtml(r.userName)}</strong> <span class="rating-star">★ ${r.rating}</span>
-                <div style="font-size:12px; color:var(--text-muted);">Rasa: ${r.rasa} • Penyajian: ${r.penyajian} • Kebersihan: ${r.kebersihan}</div>
-                <p style="font-size:14px; margin-top:4px;">${escapeHtml(r.comment)}</p>
-              </div>
-            `).join('') || '<p style="color:var(--text-muted);">Belum ada ulasan.</p>'}
-          </div>
+        ` : STATE.sellerTab === 'survey-recap' ? renderSurveyRecapPage(tenant.id, 'seller')
+        : `
+          ${renderTenantMonev(tenant.id, 'seller')}
         `}
       </main>
     </div>
@@ -1221,11 +1350,13 @@ function renderSellerDashboard() {
 
 async function submitSellerMenu(e, tenantId) {
   e.preventDefault();
+  const editingId = STATE.sellerEditMenuId ? Number(STATE.sellerEditMenuId) : 0;
   try {
     const res = await fetch('api/api.php?action=save_menu', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        id: editingId,
         tenantId: Number(tenantId),
         name: document.getElementById('sm-name').value.trim(),
         category: document.getElementById('sm-cat').value,
@@ -1236,12 +1367,13 @@ async function submitSellerMenu(e, tenantId) {
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message);
+    STATE.sellerEditMenuId = null;
     STATE.sellerTab = 'menus';
     persistSession();
     await syncFromMySQL(true);
     showToast('✔ ' + data.message);
   } catch (err) {
-    showToast('Gagal mengajukan menu: ' + err.message);
+    showToast((editingId ? 'Gagal menyimpan perubahan menu: ' : 'Gagal mengajukan menu: ') + err.message);
   }
 }
 
@@ -1265,14 +1397,14 @@ function renderAdminDashboard() {
             </div>
           </div>
           <div class="sidebar-nav">
-            <div class="sidebar-item ${STATE.adminTab === 'tenants' ? 'active' : ''}" onclick="STATE.adminTab='tenants'; persistSession(); render();">🏪 Kelola Tenant</div>
-            <div class="sidebar-item ${STATE.adminTab === 'denah' ? 'active' : ''}" onclick="STATE.adminTab='denah'; persistSession(); render();">🗺️ Kelola Denah</div>
-            <div class="sidebar-item ${STATE.adminTab === 'menus' ? 'active' : ''}" onclick="STATE.adminTab='menus'; persistSession(); render();">🍽️ Kelola Menu</div>
-            <div class="sidebar-item ${STATE.adminTab === 'verify' ? 'active' : ''}" onclick="STATE.adminTab='verify'; persistSession(); render();">
+            <div class="sidebar-item ${STATE.adminTab === 'tenants' ? 'active' : ''}" onclick="setAdminTab('tenants')">🏪 Kelola Tenant</div>
+            <div class="sidebar-item ${STATE.adminTab === 'denah' ? 'active' : ''}" onclick="setAdminTab('denah')">🗺️ Kelola Denah</div>
+            <div class="sidebar-item ${STATE.adminTab === 'menus' ? 'active' : ''}" onclick="setAdminTab('menus')">🍽️ Kelola Menu</div>
+            <div class="sidebar-item ${STATE.adminTab === 'verify' ? 'active' : ''}" onclick="setAdminTab('verify')">
               <span>✅ Verifikasi Penjual</span>
               ${pendingMenus.length ? `<span class="badge badge-red">${pendingMenus.length}</span>` : ''}
             </div>
-            <div class="sidebar-item ${STATE.adminTab === 'monev' ? 'active' : ''}" onclick="STATE.adminTab='monev'; persistSession(); render();">📊 Monev Ulasan</div>
+            <div class="sidebar-item ${['monev', 'monev-detail', 'survey-recap'].includes(STATE.adminTab) ? 'active' : ''}" onclick="setAdminTab('monev')">📊 Monev Ulasan</div>
           </div>
         </div>
         <div>
@@ -1282,10 +1414,13 @@ function renderAdminDashboard() {
       </aside>
 
       <main class="dash-main">
+        ${renderBackButton('back-btn-dash')}
         ${STATE.adminTab === 'tenants' ? renderAdminTenants(allAvg)
           : STATE.adminTab === 'denah' ? renderAdminFloorplan()
           : STATE.adminTab === 'menus' ? renderAdminMenus()
           : STATE.adminTab === 'verify' ? renderAdminVerify(pendingMenus)
+          : STATE.adminTab === 'monev-detail' ? renderTenantMonev(STATE.monevTenantId, 'admin')
+          : STATE.adminTab === 'survey-recap' ? renderSurveyRecapPage(STATE.monevTenantId, 'admin')
           : renderAdminMonev()}
       </main>
     </div>
@@ -1339,7 +1474,7 @@ function renderAdminTenants(allAvg) {
               <td><span class="rating-star">★ ${getTenantRating(t.id).avg}</span></td>
               <td style="white-space:nowrap;">
                 <button type="button" class="btn btn-outline btn-sm" onclick="openTenantModal(${t.id})">Edit / Foto</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="STATE.adminSelectedTenantId=${t.id}; STATE.adminTab='menus'; persistSession(); render();">Menu</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="setAdminTab('menus', { adminSelectedTenantId: ${t.id} })">Menu</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteTenant(${t.id})">Hapus</button>
               </td>
             </tr>
@@ -1455,9 +1590,7 @@ function renderAdminMonev() {
   const tenantRows = list.map(t => {
     const rt = getTenantRating(t.id);
     const srvs = DB.surveys.filter(s => s.tenantId === t.id);
-    const srvAvg = srvs.length
-      ? (srvs.reduce((acc, s) => acc + (s.penyajian + s.layanan + s.kebersihan + s.kecepatan) / 4, 0) / srvs.length).toFixed(1)
-      : '-';
+    const srvAvg = srvs.length ? mvFmt(tenantSurveyStats(t.id).avg) : '-';
     const needReview = rt.avg < 4.6;
     return { t, rt, srvCount: srvs.length, srvAvg, needReview };
   });
@@ -1471,14 +1604,15 @@ function renderAdminMonev() {
         <h2>Dengarkan Suara Sivitas</h2>
         <p>Ringkasan ulasan dan hasil kuisioner survei kepuasan per tenant dari database.</p>
       </div>
-      <div style="display:flex; gap:10px;">
+      <div class="mv-actions">
         <select class="select" onchange="STATE.adminCampusFilter=this.value; render();">
           <option value="Semua" ${STATE.adminCampusFilter==='Semua'?'selected':''}>Semua Kampus</option>
           <option value="Kampus A" ${STATE.adminCampusFilter==='Kampus A'?'selected':''}>Kampus A</option>
           <option value="Kampus B" ${STATE.adminCampusFilter==='Kampus B'?'selected':''}>Kampus B</option>
           <option value="Kampus C" ${STATE.adminCampusFilter==='Kampus C'?'selected':''}>Kampus C</option>
         </select>
-        <button type="button" class="btn btn-yellow" onclick="exportMonevCSV()">⬇ Ekspor Ringkasan (CSV)</button>
+        <button type="button" class="btn btn-yellow" onclick="exportMonevExcel()">⬇ Ekspor Ringkasan (Excel)</button>
+        <button type="button" class="btn btn-outline" onclick="openInGoogleSheets('all')" title="Salin ringkasan lalu buka Google Sheets baru">📋 Google Sheets</button>
       </div>
     </div>
 
@@ -1491,20 +1625,23 @@ function renderAdminMonev() {
       </div>
     ` : ''}
 
-    <div class="table-wrap">
-      <table>
+    <p class="mv-note" style="margin:-6px 0 12px;">Klik salah satu tenant untuk melihat detail ulasan, grafik tren rating, dan rekapan survei kepuasan.</p>
+
+    <div class="table-wrap scroll-x">
+      <table class="table-clickable">
         <thead>
-          <tr><th>Tenant</th><th>Menu</th><th>Total Ulasan</th><th>Rating Agregat</th><th>Skor Survei</th><th>Evaluasi</th></tr>
+          <tr><th>Tenant</th><th>Menu</th><th>Total Ulasan</th><th>Rating Agregat</th><th>Skor Survei</th><th>Evaluasi</th><th></th></tr>
         </thead>
         <tbody>
           ${tenantRows.map(x => `
-            <tr>
+            <tr onclick="setAdminTab('monev-detail', { monevTenantId: ${x.t.id}, monevShowAll: false })" tabindex="0" onkeydown="if(event.key==='Enter') this.click()">
               <td><strong>${escapeHtml(x.t.name)}</strong><div style="font-size:12px; color:var(--text-muted);">${escapeHtml(x.t.campus)} • Stan ${escapeHtml(x.t.code)}</div></td>
               <td>${getTenantMenus(x.t.id, true).length} menu</td>
               <td>${x.rt.count} ulasan</td>
               <td><strong>★ ${x.rt.avg}/5</strong></td>
               <td>${x.srvAvg === '-' ? '-' : `${x.srvAvg}/5 (${x.srvCount} survei)`}</td>
               <td><span class="badge ${x.needReview ? 'badge-red' : 'badge-green'}">${x.needReview ? 'Perlu Ditinjau' : 'Baik'}</span></td>
+              <td class="row-go">Detail &rsaquo;</td>
             </tr>
           `).join('')}
         </tbody>
@@ -1681,26 +1818,14 @@ async function verifyMenu(id, approved) {
   }
 }
 
-function exportMonevCSV() {
-  const rows = [['Kode Stan', 'Nama Tenant', 'Kampus', 'Jumlah Menu', 'Total Ulasan', 'Rating Agregat', 'Evaluasi']];
-  DB.tenants.forEach(t => {
-    const rt = getTenantRating(t.id);
-    rows.push([t.code, t.name, t.campus, getTenantMenus(t.id, true).length, rt.count, rt.avg, rt.avg < 4.6 ? 'Perlu Ditinjau' : 'Baik']);
-  });
-  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'monev-kantin-ku.csv';
-  a.click();
-  showToast('✔ Laporan Monev berhasil diunduh (CSV).');
-}
-
 // ===== MAIN RENDER =====
 function render() {
   const app = document.getElementById('app');
   switch (STATE.view) {
-    case 'login': app.innerHTML = renderLogin(); break;
+    case 'login':
+      app.innerHTML = renderLogin();
+      initGoogleLoginButton();
+      break;
     case 'register': app.innerHTML = renderRegister(); break;
     case 'tenant': app.innerHTML = renderTenantDetail(); break;
     case 'menu': app.innerHTML = renderMenuDetail(); break;
