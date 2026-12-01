@@ -1033,12 +1033,12 @@ function renderLogin() {
     <div class="auth-wrapper">
       <div class="auth-left">
         <div>
-          ${renderBackButton('back-btn-light')}
-          <div class="auth-eyebrow">RUANG RASA SIVITAS UNUSA</div>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:white;" onclick="navigate('landing')">← Kembali ke Beranda</button>
+          <div style="margin-top:36px; font-size:12px; letter-spacing:1.2px; color:var(--yellow-400); font-weight:700;">RUANG RASA SIVITAS UNUSA</div>
           <h1>Satu akun.<br>Banyak cerita<br>di meja kantin.</h1>
           <p class="auth-lead">Bagikan pengalaman, isi survei kepuasan, kelola menu tenant, dan bantu kantin kampus UNUSA terus berkembang.</p>
         </div>
-        <div class="auth-foot">KANTIN-KU • Terhubung MySQL (phpMyAdmin).</div>
+        <div style="font-size:12px; color:#a7f3d0;">KANTIN-KU • Terhubung MySQL (phpMyAdmin).</div>
       </div>
 
       <div class="auth-right">
@@ -1057,10 +1057,17 @@ function renderLogin() {
           <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Masuk ke Katalog →</button>
         </form>
 
-        <div style="display:flex; align-items:center; gap:10px; margin:16px 0 12px; color:var(--text-muted); font-size:12px;">
-          <div style="flex:1; height:1px; background:var(--border);"></div>
-          <span>atau lanjutkan dengan</span>
-          <div style="flex:1; height:1px; background:var(--border);"></div>
+        ${STATE.loginRole === 'pembeli' ? `
+          <div style="display:flex; align-items:center; gap:10px; margin:16px 0 12px; color:var(--text-muted); font-size:12px;">
+            <div style="flex:1; height:1px; background:var(--border);"></div>
+            <span>atau lanjutkan dengan</span>
+            <div style="flex:1; height:1px; background:var(--border);"></div>
+          </div>
+          <div id="google-signin-wrapper" style="display:flex; justify-content:center; min-height:42px;"></div>
+        ` : ''}
+
+        <div style="text-align:center; margin-top:16px; font-size:14px; color:var(--text-muted);">
+          Belum punya akun? <a style="color:var(--green-700); font-weight:700; cursor:pointer;" onclick="navigate('register')">Daftar Akun Sekarang</a>
         </div>
         <div id="google-signin-wrapper" style="display:flex; justify-content:center; min-height:42px;"></div>
 
@@ -1086,14 +1093,9 @@ function applyLoginSuccess(user) {
   } else {
     navigate('landing');
   }
-  // Setelah masuk, halaman login/daftar tidak perlu muncul lagi saat menekan Kembali.
-  STATE.history = (user.role === 'admin' || user.role === 'penjual')
-    ? []
-    : STATE.history.filter(h => h.view !== 'login' && h.view !== 'register');
-  persistSession();
 }
 
-async function doLogin(identifier, password) {
+async function doLogin(identifier, password, role) {
   try {
     const res = await fetch('api/api.php?action=login', {
       method: 'POST',
@@ -1133,7 +1135,7 @@ function initGoogleLoginButton(attempt = 0) {
     size: 'large',
     text: 'continue_with',
     shape: 'rectangular',
-    width: Math.max(200, Math.min(320, wrapper.clientWidth || 320))
+    width: 320
   });
 }
 
@@ -1156,6 +1158,11 @@ async function handleGoogleCredentialResponse(response) {
     console.error(err);
     showToast('Gagal menghubungi server untuk login Google.');
   }
+}
+
+function quickLogin(username, password, role) {
+  STATE.loginRole = role;
+  doLogin(username, password, role);
 }
 
 function handleLogin(e) {
