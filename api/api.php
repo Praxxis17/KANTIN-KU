@@ -68,36 +68,57 @@ try {
         exit;
     }
 
-    // 2. LOGIN
-    if ($action === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
-        $in = getJsonInput();
-        $ident = trim($in['identifier'] ?? '');
-        $pass  = $in['password'] ?? '';
-        $role  = $in['role'] ?? 'pembeli';
+   
+// 2. LOGIN
+if ($action === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $in = getJsonInput();
+    $ident = trim($in['identifier'] ?? '');
+    $pass  = $in['password'] ?? '';
 
-        $stmt = $pdo->prepare("SELECT * FROM users WHERE (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?)) AND role = ? LIMIT 1");
-        $stmt->execute([$ident, $ident, $role]);
-        $user = $stmt->fetch();
+    // Cari akun berdasarkan username atau email.
+    // Role akan dikenali otomatis dari database.
+    $stmt = $pdo->prepare("
+        SELECT *
+        FROM users
+        WHERE LOWER(username) = LOWER(?)
+           OR LOWER(email) = LOWER(?)
+        LIMIT 1
+    ");
 
-        if (!$user || (!password_verify($pass, $user['password_hash']) && $pass !== $user['password_hash'])) {
-            http_response_code(401);
-            echo json_encode(["status" => "error", "message" => "Username/email, password, atau peran tidak sesuai."]);
-            exit;
-        }
+    $stmt->execute([$ident, $ident]);
+    $user = $stmt->fetch();
 
+    // Periksa password hash maupun password lama (plain text).
+    if (
+        !$user ||
+        (
+            !password_verify($pass, $user['password_hash'] ?? '') &&
+            $pass !== ($user['password_hash'] ?? '')
+        )
+    ) {
+        http_response_code(401);
         echo json_encode([
-            "status" => "ok",
-            "user" => [
-                "id" => (int)$user['id'],
-                "username" => $user['username'],
-                "email" => $user['email'],
-                "fullName" => $user['full_name'],
-                "role" => $user['role'],
-                "tenantId" => $user['tenant_id'] ? (int)$user['tenant_id'] : null
-            ]
+            "status" => "error",
+            "message" => "Username/email atau password tidak sesuai."
         ]);
         exit;
     }
+
+    echo json_encode([
+        "status" => "ok",
+        "user" => [
+            "id" => (int)$user['id'],
+            "username" => $user['username'],
+            "email" => $user['email'],
+            "fullName" => $user['full_name'],
+            "role" => $user['role'],
+            "tenantId" => $user['tenant_id']
+                ? (int)$user['tenant_id']
+                : null
+        ]
+    ]);
+    exit;
+}
 
     // 2B. LOGIN / REGISTER VIA GOOGLE (KHUSUS PEMBELI)
     if ($action === 'google_login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -369,7 +390,9 @@ try {
     // 11. TAMBAH SURVEI KEPUASAN TENANT
     if ($action === 'add_survey' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in = getJsonInput();
-        $stmt = $pdo->prepare("INSERT INTO surveys (tenant_id, user_id, user_name, skor_penyajian, skor_layanan, skor_kebersihan, skor_kecepatan, saran) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $jawabanJson = isset($in['answers']) ? json_encode($in['answers']) : null;
+
+        $stmt = $pdo->prepare("INSERT INTO surveys (tenant_id, user_id, user_name, skor_penyajian, skor_layanan, skor_kebersihan, skor_kecepatan, jawaban, saran) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([
             (int)$in['tenantId'],
             (int)$in['userId'],
@@ -378,6 +401,7 @@ try {
             (int)$in['layanan'],
             (int)$in['kebersihan'],
             (int)$in['kecepatan'],
+            $jawabanJson,
             trim($in['saran'] ?? '-')
         ]);
         echo json_encode(["status" => "ok", "message" => "Survei kepuasan berhasil dikirim ke database!"]);

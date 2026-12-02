@@ -34,8 +34,9 @@ const STATE = {
   selectedMenuId: savedSess.selectedMenuId || 1,
   reviewStarFilter: 0,
   navOpen: false,
-  history: savedSess.history || [],
+  history: [],
   monevTenantId: savedSess.monevTenantId || 1,
+  monevSubTab: savedSess.monevSubTab || 'reviews',
   monevShowAll: false,
   sellerEditMenuId: null,
   adminTab: savedSess.adminTab || 'tenants',
@@ -57,7 +58,7 @@ function persistSession() {
     adminSelectedTenantId: STATE.adminSelectedTenantId,
     sellerTab: STATE.sellerTab,
     monevTenantId: STATE.monevTenantId,
-    history: STATE.history
+    monevSubTab: STATE.monevSubTab
   }));
 }
 
@@ -205,6 +206,12 @@ function getTenantMenus(tenantId, onlyVerified = true) {
 }
 
 // ===== NAVIGASI & RIWAYAT (untuk tombol Kembali) =====
+function getViewZone(view) {
+  if (view === 'admin') return 'admin';
+  if (view === 'seller') return 'seller';
+  return 'public';
+}
+
 function navSnapshot() {
   return {
     view: STATE.view,
@@ -213,23 +220,37 @@ function navSnapshot() {
     selectedTenantId: STATE.selectedTenantId,
     selectedMenuId: STATE.selectedMenuId,
     monevTenantId: STATE.monevTenantId,
+    monevSubTab: STATE.monevSubTab,
     selectedCampus: STATE.selectedCampus
   };
 }
 
 function pushHistory(prev) {
+  if (prev.view === 'landing') {
+    STATE.history = [prev];
+    return;
+  }
   const last = STATE.history[STATE.history.length - 1];
-  if (last && JSON.stringify(last) === JSON.stringify(prev)) return;
+  if (last && last.view === prev.view && last.adminTab === prev.adminTab && last.sellerTab === prev.sellerTab) return;
   STATE.history.push(prev);
-  if (STATE.history.length > 40) STATE.history.shift();
+  if (STATE.history.length > 20) STATE.history.shift();
 }
 
 function navigate(view, params = {}) {
   const prev = navSnapshot();
+  const prevZone = getViewZone(prev.view);
+  const nextZone = getViewZone(view);
+
   Object.assign(STATE, params);
   STATE.view = view;
   STATE.navOpen = false;
-  if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) pushHistory(prev);
+
+  if (view === 'landing' || prevZone !== nextZone) {
+    STATE.history = [];
+  } else if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) {
+    pushHistory(prev);
+  }
+
   persistSession();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   render();
@@ -237,10 +258,19 @@ function navigate(view, params = {}) {
 
 function setAdminTab(tab, params = {}) {
   const prev = navSnapshot();
+  const prevZone = getViewZone(prev.view);
+
   Object.assign(STATE, params);
   STATE.adminTab = tab;
   STATE.view = 'admin';
-  if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) pushHistory(prev);
+  STATE.navOpen = false;
+
+  if (prevZone !== 'admin' || ['tenants', 'denah', 'menus', 'verify', 'monev'].includes(tab)) {
+    STATE.history = [];
+  } else if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) {
+    pushHistory(prev);
+  }
+
   persistSession();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   render();
@@ -248,23 +278,57 @@ function setAdminTab(tab, params = {}) {
 
 function setSellerTab(tab, params = {}) {
   const prev = navSnapshot();
+  const prevZone = getViewZone(prev.view);
+
   Object.assign(STATE, params);
   STATE.sellerTab = tab;
   STATE.view = 'seller';
-  if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) pushHistory(prev);
+  STATE.navOpen = false;
+
+  if (prevZone !== 'seller' || (['menus', 'add', 'reviews'].includes(tab) && !params.sellerEditMenuId)) {
+    STATE.history = [];
+  } else if (JSON.stringify(prev) !== JSON.stringify(navSnapshot())) {
+    pushHistory(prev);
+  }
+
   persistSession();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   render();
 }
 
 function goBack() {
-  const prev = STATE.history.pop();
-  if (prev) {
-    Object.assign(STATE, prev);
-  } else {
-    const u = STATE.currentUser;
-    STATE.view = u && u.role === 'admin' ? 'admin' : u && u.role === 'penjual' ? 'seller' : 'landing';
+  const currentZone = getViewZone(STATE.view);
+  let target = null;
+
+  while (STATE.history.length > 0) {
+    const candidate = STATE.history.pop();
+    if (getViewZone(candidate.view) === currentZone &&
+        !(candidate.view === STATE.view && candidate.adminTab === STATE.adminTab && candidate.sellerTab === STATE.sellerTab)) {
+      target = candidate;
+      break;
+    }
   }
+
+  if (target) {
+    Object.assign(STATE, target);
+    if (STATE.view === 'landing') STATE.history = [];
+  } else {
+    if (STATE.view === 'admin') {
+      STATE.adminTab = STATE.adminTab === 'survey-recap' ? 'monev-detail'
+        : STATE.adminTab === 'monev-detail' ? 'monev'
+        : 'tenants';
+    } else if (STATE.view === 'seller') {
+      STATE.sellerTab = STATE.sellerTab === 'survey-recap' ? 'reviews' : 'menus';
+    } else if (STATE.view === 'review-form') {
+      STATE.view = 'menu';
+    } else if (STATE.view === 'menu' || STATE.view === 'survey-form') {
+      STATE.view = 'tenant';
+    } else {
+      STATE.view = 'landing';
+    }
+    STATE.history = [];
+  }
+
   STATE.navOpen = false;
   STATE.editingMenuId = null;
   STATE.sellerEditMenuId = null;
@@ -273,14 +337,16 @@ function goBack() {
   render();
 }
 
-// Tombol kembali tampil di semua halaman kecuali halaman utama tanpa riwayat.
 function canShowBack() {
-  return STATE.history.length > 0 || !['landing', 'admin', 'seller'].includes(STATE.view);
+  if (STATE.view === 'landing') return false;
+  if (STATE.view === 'admin') return ['monev-detail', 'survey-recap'].includes(STATE.adminTab);
+  if (STATE.view === 'seller') return STATE.sellerTab === 'survey-recap' || Boolean(STATE.sellerEditMenuId);
+  return true;
 }
 
 function renderBackButton(extraClass = '') {
   if (!canShowBack()) return '';
-  return `<button type="button" class="back-btn ${extraClass}" onclick="goBack()" aria-label="Kembali ke halaman sebelumnya"><span aria-hidden="true">&larr;</span> Kembali</button>`;
+  return `<button type="button" class="back-btn ${extraClass}" onclick="goBack()" aria-label="Kembali ke halaman sebelumnya"><span aria-hidden="true">←</span> Kembali</button>`;
 }
 
 function toggleNav() {
@@ -1611,8 +1677,8 @@ function renderAdminMonev() {
           <option value="Kampus B" ${STATE.adminCampusFilter==='Kampus B'?'selected':''}>Kampus B</option>
           <option value="Kampus C" ${STATE.adminCampusFilter==='Kampus C'?'selected':''}>Kampus C</option>
         </select>
-        <button type="button" class="btn btn-yellow" onclick="exportMonevExcel()">⬇ Ekspor Ringkasan (Excel)</button>
-        <button type="button" class="btn btn-outline" onclick="openInGoogleSheets('all')" title="Salin ringkasan lalu buka Google Sheets baru">📋 Google Sheets</button>
+        <button type="button" class="btn btn-primary" onclick="exportMonevPDF()">📄 Unduh PDF (Rapor)</button>
+        <button type="button" class="btn btn-yellow" onclick="exportMonevExcel()">⬇ Unduh Excel</button>
       </div>
     </div>
 
