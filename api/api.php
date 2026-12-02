@@ -390,7 +390,9 @@ if ($action === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // 11. TAMBAH SURVEI KEPUASAN TENANT
     if ($action === 'add_survey' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         $in = getJsonInput();
-        $stmt = $pdo->prepare("INSERT INTO surveys (tenant_id, user_id, user_name, skor_penyajian, skor_layanan, skor_kebersihan, skor_kecepatan, saran) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+        $jawabanJson = isset($in['answers']) ? json_encode($in['answers']) : null;
+
+        $stmt = $pdo->prepare("INSERT INTO surveys (tenant_id, user_id, user_name, skor_penyajian, skor_layanan, skor_kebersihan, skor_kecepatan, jawaban, saran) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->execute([
             (int)$in['tenantId'],
             (int)$in['userId'],
@@ -399,6 +401,7 @@ if ($action === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             (int)$in['layanan'],
             (int)$in['kebersihan'],
             (int)$in['kecepatan'],
+            $jawabanJson,
             trim($in['saran'] ?? '-')
         ]);
         echo json_encode(["status" => "ok", "message" => "Survei kepuasan berhasil dikirim ke database!"]);

@@ -1,6 +1,6 @@
 // =========================================================================
 // MODUL MONEV: detail ulasan per tenant, grafik tren rating, rekapan survei,
-// serta ekspor Excel (.xlsx) / Google Sheets.
+// serta ekspor Excel (.xlsx).
 // Dipakai bersama oleh dashboard Admin (Monev Ulasan) dan Penjual (Ulasan & Survei).
 // Bergantung pada: DB, STATE, helper di app.js, SURVEY_QUESTIONS (survey-config.js),
 // dan XlsxLite (xlsx-lite.js).
@@ -109,7 +109,7 @@ function renderTrendChart(tenantId) {
     ${n === 1 ? `<p class="mv-note">Baru ada ulasan pada satu periode. Garis tren akan terbentuk saat ada ulasan di waktu yang berbeda.</p>` : ''}`;
 }
 
-// ---------- Tabel rekap survei (dipakai tampilan, Excel, dan Google Sheets) ----------
+// ---------- Tabel rekap survei (dipakai tampilan dan ekspor Excel) ----------
 function buildSurveyTable(surveys, withTenant = false) {
   const header = ['No', 'Tanggal', 'Responden'];
   if (withTenant) header.push('Tenant', 'Kampus');
@@ -187,75 +187,354 @@ function tenantWorkbookSheets(tenantId) {
   ];
 }
 
+// ===== EKSPOR EXCEL (MENGGUNAKAN XlsxLite: DATA SURVEI + DATA RATING & ULASAN) =====
 function exportTenantExcel(tenantId) {
   const t = DB.tenants.find(x => x.id === Number(tenantId));
   if (!t) return;
-  XlsxLite.download(XlsxLite.build(tenantWorkbookSheets(t.id)), `monev-${slugify(t.name)}-${todayStamp()}.xlsx`);
-  showToast('✔ Rekapan tenant berhasil diunduh (Excel .xlsx).');
-}
 
-function monevScopeTenants() {
-  return STATE.adminCampusFilter === 'Semua' ? DB.tenants : DB.tenants.filter(t => t.campus === STATE.adminCampusFilter);
-}
+  if (typeof XlsxLite === 'undefined') {
+    showToast('Library Excel (xlsx-lite.js) belum termuat.');
+    return;
+  }
 
-function allTenantsSheets() {
-  const list = monevScopeTenants();
-  const ids = new Set(list.map(t => t.id));
-  const sum = [['Kode Stan', 'Nama Tenant', 'Kampus', 'Jumlah Menu', 'Total Ulasan', 'Rating Agregat', 'Total Survei', 'Skor Survei', 'Evaluasi']];
-  list.forEach(t => {
-    const rt = getTenantRating(t.id);
-    const ss = tenantSurveyStats(t.id);
-    sum.push([t.code, t.name, t.campus, getTenantMenus(t.id, true).length, rt.count, rt.count ? rt.avg : '', ss.count, ss.avg === null ? '' : mvRound(ss.avg), rt.count && rt.avg < 4.6 ? 'Perlu Ditinjau' : (rt.count ? 'Baik' : 'Belum ada ulasan')]);
-  });
-  const st = buildSurveyTable(DB.surveys.filter(s => ids.has(s.tenantId)), true);
-  const rv = buildReviewTable(DB.reviews.filter(r => ids.has(r.tenantId)), true);
-  return [
-    { name: 'Ringkasan Tenant', rows: sum, widths: [11, 34, 12, 12, 13, 14, 12, 12, 18] },
-    { name: 'Rekap Survei', rows: [st.header, ...st.rows, ...(st.rows.length ? [st.footer] : [])], widths: [5, 18, 24, 30, 11, ...SURVEY_QUESTIONS.map(() => 22), 12, 12, 12, 12, 11, 44] },
-    { name: 'Ulasan Pembeli', rows: [rv.header, ...rv.rows], widths: [5, 18, 24, 30, 11, 28, 8, 12, 12, 12, 12, 16, 50] }
+  const surveys = tenantSurveys(t.id);
+  const reviews = getTenantReviews(t.id);
+  const srvTbl = buildSurveyTable(surveys);
+
+  // Sheet 1: Data Survei Kepuasan (Baris 1 = Header hijau)
+  const srvRows = [
+    srvTbl.header,
+    ...(srvTbl.rows.length ? [...srvTbl.rows, srvTbl.footer] : [['-', '-', 'Belum ada responden survei']])
   ];
+  const srvWidths = [6, 18, 26, ...SURVEY_QUESTIONS.map(() => 14), 14, 36];
+
+  // Sheet 2: Data Rating & Ulasan (Baris 1 = Header hijau)
+  const revHeader = ['No', 'Tanggal', 'Menu', 'Pengulas', 'Rating (1-5)', 'Rasa', 'Penyajian', 'Kebersihan', 'Porsi', 'Harga', 'Komentar Ulasan'];
+  const revRows = reviews.map((r, i) => {
+    const m = DB.menus.find(x => x.id === r.menuId);
+    return [
+      i + 1,
+      r.date,
+      m ? m.name : '-',
+      r.userName,
+      r.rating,
+      r.rasa,
+      r.penyajian,
+      r.kebersihan,
+      r.porsi,
+      r.harga,
+      r.comment
+    ];
+  });
+
+  const blob = XlsxLite.build([
+    {
+      name: 'Data Survei',
+      rows: srvRows,
+      widths: srvWidths
+    },
+    {
+      name: 'Rating & Ulasan',
+      rows: [revHeader, ...(revRows.length ? revRows : [['-', '-', 'Belum ada ulasan', '-', '-', '-', '-', '-', '-', '-', '-']])],
+      widths: [6, 18, 28, 24, 14, 14, 16, 16, 12, 14, 42]
+    }
+  ]);
+
+  XlsxLite.download(blob, `Rekap_${t.code}_${t.name.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+  showToast('✔ File Excel (Data Survei + Rating & Ulasan) berhasil diunduh!');
 }
 
 function exportMonevExcel() {
-  const scope = STATE.adminCampusFilter === 'Semua' ? 'semua-kampus' : slugify(STATE.adminCampusFilter);
-  XlsxLite.download(XlsxLite.build(allTenantsSheets()), `monev-kantin-ku-${scope}-${todayStamp()}.xlsx`);
-  showToast('✔ Rekapan seluruh tenant berhasil diunduh (Excel .xlsx).');
+  if (typeof XlsxLite === 'undefined') {
+    showToast('Library Excel (xlsx-lite.js) belum termuat.');
+    return;
+  }
+
+  const list = STATE.adminCampusFilter === 'Semua'
+    ? DB.tenants
+    : DB.tenants.filter(t => t.campus === STATE.adminCampusFilter);
+
+  // Sheet 1: Semua Data Survei
+  const srvHeader = ['No', 'Kampus', 'Kode Stan', 'Nama Tenant', 'Tanggal', 'Responden', ...SURVEY_QUESTIONS.map((q, i) => `P${i + 1}: ${q.text}`), 'Rata-rata', 'Saran'];
+  const srvRows = [];
+  list.forEach(t => {
+    tenantSurveys(t.id).forEach(s => {
+      const vals = SURVEY_QUESTIONS.map(q => s.answers[q.key] || '');
+      const validNums = vals.filter(v => typeof v === 'number');
+      const rowAvg = validNums.length ? Number((validNums.reduce((a, b) => a + b, 0) / validNums.length).toFixed(2)) : '';
+      srvRows.push([srvRows.length + 1, t.campus, t.code, t.name, s.date, s.userName, ...vals, rowAvg, s.saran]);
+    });
+  });
+
+  // Sheet 2: Semua Data Rating & Ulasan
+  const revHeader = ['No', 'Kampus', 'Kode Stan', 'Nama Tenant', 'Menu', 'Tanggal', 'Pengulas', 'Rating', 'Rasa', 'Penyajian', 'Kebersihan', 'Porsi', 'Harga', 'Komentar'];
+  const revRows = [];
+  list.forEach(t => {
+    getTenantReviews(t.id).forEach(r => {
+      const m = DB.menus.find(x => x.id === r.menuId);
+      revRows.push([revRows.length + 1, t.campus, t.code, t.name, m ? m.name : '-', r.date, r.userName, r.rating, r.rasa, r.penyajian, r.kebersihan, r.porsi, r.harga, r.comment]);
+    });
+  });
+
+  const blob = XlsxLite.build([
+    {
+      name: 'Data Survei',
+      rows: [srvHeader, ...(srvRows.length ? srvRows : [['-', '-', '-', 'Belum ada data survei']])],
+      widths: [6, 12, 12, 26, 18, 24, ...SURVEY_QUESTIONS.map(() => 18), 14, 36]
+    },
+    {
+      name: 'Rating & Ulasan',
+      rows: [revHeader, ...(revRows.length ? revRows : [['-', '-', '-', 'Belum ada data ulasan']])],
+      widths: [6, 12, 12, 26, 26, 18, 24, 10, 14, 16, 16, 12, 14, 42]
+    }
+  ]);
+
+  XlsxLite.download(blob, `Rekap_Monev_Kantin_UNUSA_${STATE.adminCampusFilter.replace(/\s+/g, '_')}.xlsx`);
+  showToast('✔ File Excel Monev (Survei + Rating & Ulasan) berhasil diunduh!');
 }
 
-async function copyTextToClipboard(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-    ta.remove();
-    return ok;
+// ===== EKSPOR PDF RAPOR (RINGKASAN & GRAFIK SAJA, TANPA LIST MENTAH) =====
+function openPrintReportWindow(title, bodyHtml) {
+  const win = window.open('', '_blank', 'width=960,height=780');
+  if (!win) {
+    showToast('Pop-up diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
+    return;
   }
+  win.document.write(`
+    <!DOCTYPE html>
+    <html lang="id">
+    <head>
+      <meta charset="UTF-8" />
+      <title>${escapeHtml(title)}</title>
+      <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { color: #1e293b; background: #fff; padding: 28px 34px; font-size: 13px; line-height: 1.5; }
+        .kop { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #065f46; padding-bottom: 14px; margin-bottom: 20px; }
+        .kop h1 { font-size: 20px; color: #064e3b; margin-bottom: 2px; }
+        .kop p { font-size: 12px; color: #475569; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+        .badge-ok { background: #d1fae5; color: #065f46; }
+        .badge-warn { background: #fee2e2; color: #991b1b; }
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+        .kpi { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 14px; background: #f8fafc; }
+        .kpi small { display: block; font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700; }
+        .kpi strong { font-size: 22px; color: #064e3b; display: block; margin-top: 2px; }
+        .box { border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; margin-bottom: 16px; page-break-inside: avoid; }
+        .box h3 { font-size: 14px; color: #064e3b; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .bar-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; }
+        .bar-lbl { width: 140px; font-weight: 600; color: #334155; }
+        .bar-bg { flex: 1; height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+        .bar-val { height: 100%; background: #f59e0b; border-radius: 99px; }
+        .bar-val.green { background: #059669; }
+        .bar-num { width: 42px; text-align: right; font-weight: 700; color: #0f172a; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { background: #064e3b; color: #fff; text-align: left; padding: 8px 10px; }
+        td { border-bottom: 1px solid #e2e8f0; padding: 8px 10px; }
+        .foot-note { margin-top: 22px; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+        @media print {
+          body { padding: 12px 16px; }
+          @page { size: A4 portrait; margin: 12mm; }
+        }
+      </style>
+    </head>
+    <body>
+      ${bodyHtml}
+      <script>
+        window.onload = function() {
+          setTimeout(function() { window.print(); }, 250);
+        };
+      <\/script>
+    </body>
+    </html>
+  `);
+  win.document.close();
 }
 
-// Google Spreadsheet: data disalin (format tabel), lalu spreadsheet baru dibuka di tab baru.
-// Pengguna tinggal menekan Ctrl+V di sel A1. Tanpa login/API tambahan.
-async function openInGoogleSheets(scope, tenantId) {
-  const win = window.open('https://docs.google.com/spreadsheets/create', '_blank');
-  let sheet;
-  if (scope === 'all') {
-    sheet = allTenantsSheets()[0];
-  } else {
-    const st = buildSurveyTable(tenantSurveys(tenantId));
-    sheet = { rows: [st.header, ...st.rows, ...(st.rows.length ? [st.footer] : [])] };
-  }
-  const ok = await copyTextToClipboard(XlsxLite.toTSV(sheet.rows));
-  showToast(ok
-    ? '✔ Data disalin. Di Google Sheets, klik sel A1 lalu tekan Ctrl+V (Cmd+V di Mac).'
-    : 'Gagal menyalin otomatis. Gunakan tombol Unduh Excel, lalu impor file ke Google Sheets.');
-  if (!win) showToast('Pop-up diblokir browser. Izinkan pop-up atau buka sheets.new secara manual.');
+function exportTenantPDF(tenantId) {
+  const t = DB.tenants.find(x => x.id === Number(tenantId));
+  if (!t) return;
+
+  const rt = getTenantRating(t.id);
+  const ss = tenantSurveyStats(t.id);
+  const reviews = getTenantReviews(t.id);
+  const surveys = tenantSurveys(t.id);
+  const menus = getTenantMenus(t.id, true);
+  const need = rt.count > 0 && rt.avg < 4.6;
+  const dateNow = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  // Grafik Distribusi Bintang
+  const starBars = [5, 4, 3, 2, 1].map(star => {
+    const cnt = reviews.filter(r => r.rating === star).length;
+    const pct = reviews.length ? Math.round((cnt / reviews.length) * 100) : 0;
+    return `
+      <div class="bar-item">
+        <span class="bar-lbl" style="width:55px;">${star} Bintang</span>
+        <div class="bar-bg"><div class="bar-val" style="width:${pct}%"></div></div>
+        <span class="bar-num">${cnt} (${pct}%)</span>
+      </div>`;
+  }).join('');
+
+  // Grafik 4 Aspek Survei
+  const aspectBars = ['penyajian', 'layanan', 'kebersihan', 'kecepatan'].map(g => {
+    const v = mvAvg(surveys.map(s => s[g])) || 0;
+    const pct = Math.min(100, (v / 5) * 100);
+    return `
+      <div class="bar-item">
+        <span class="bar-lbl">${SURVEY_GROUP_LABELS[g]}</span>
+        <div class="bar-bg"><div class="bar-val green" style="width:${pct}%"></div></div>
+        <span class="bar-num">${v ? v.toFixed(1) : '0.0'}/5</span>
+      </div>`;
+  }).join('');
+
+  // Grafik SVG Tren Rating
+  const trendSvg = renderTrendChart(t.id);
+
+  // Ringkasan Per Menu
+  const menuSummaryRows = menus.map((m, idx) => {
+    const mr = getMenuRating(m.id);
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td><strong>${escapeHtml(m.name)}</strong></td>
+      <td>${escapeHtml(m.category)}</td>
+      <td>${formatRp(m.price)}</td>
+      <td>${mr.count} ulasan</td>
+      <td><strong>★ ${mr.count ? mr.avg : '-'} / 5</strong></td>
+    </tr>`;
+  }).join('');
+
+  const html = `
+    <div class="kop">
+      <div>
+        <h1>RAPOR EVALUASI TENANT KANTIN UNUSA</h1>
+        <p><strong>${escapeHtml(t.name)}</strong> • ${escapeHtml(t.campus)} (Stan ${escapeHtml(t.code)}) • Pengelola: ${escapeHtml(t.owner)}</p>
+      </div>
+      <div style="text-align:right;">
+        <span class="badge ${need ? 'badge-warn' : 'badge-ok'}">${rt.count ? (need ? 'Status: Perlu Ditinjau' : 'Status: Baik') : 'Belum Ada Ulasan'}</span>
+        <p style="margin-top:4px;">Tanggal Cetak: ${dateNow}</p>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><small>Rating Keseluruhan</small><strong>★ ${rt.count ? rt.avg : '-'} / 5</strong></div>
+      <div class="kpi"><small>Total Ulasan Menu</small><strong>${rt.count}</strong></div>
+      <div class="kpi"><small>Skor Survei Kepuasan</small><strong>${mvFmt(ss.avg)} / 5</strong></div>
+      <div class="kpi"><small>Total Responden Survei</small><strong>${ss.count}</strong></div>
+    </div>
+
+    <div class="box">
+      <h3>Grafik Tren Perkembangan Rating</h3>
+      ${trendSvg}
+    </div>
+
+    <div class="grid-2">
+      <div class="box">
+        <h3>Grafik Distribusi Rating Ulasan</h3>
+        ${starBars}
+      </div>
+      <div class="box">
+        <h3>Grafik Skor Aspek Survei Kepuasan</h3>
+        ${aspectBars}
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>Ringkasan Performa Menu Terdaftar</h3>
+      <table>
+        <thead><tr><th>No</th><th>Nama Menu</th><th>Kategori</th><th>Harga</th><th>Jumlah Ulasan</th><th>Rata-rata Rating</th></tr></thead>
+        <tbody>${menuSummaryRows || '<tr><td colspan="6">Belum ada menu aktif.</td></tr>'}</tbody>
+      </table>
+    </div>
+
+    <div class="foot-note">
+      <span>Dokumen Rapor Ringkasan KANTIN-KU UNUSA (Tanpa rincian data mentah responden)</span>
+      <span>Dicetak otomatis melalui Sistem Monev KANTIN-KU</span>
+    </div>
+  `;
+
+  openPrintReportWindow(`Rapor_Monev_${t.code}_${t.name}`, html);
+}
+
+function exportMonevPDF() {
+  const list = STATE.adminCampusFilter === 'Semua'
+    ? DB.tenants
+    : DB.tenants.filter(t => t.campus === STATE.adminCampusFilter);
+  const dateNow = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  const totalRev = list.reduce((s, t) => s + getTenantRating(t.id).count, 0);
+  const totalSrv = list.reduce((s, t) => s + tenantSurveys(t.id).length, 0);
+  const ratedTenants = list.filter(t => getTenantRating(t.id).count > 0);
+  const avgAll = ratedTenants.length
+    ? (ratedTenants.reduce((s, t) => s + getTenantRating(t.id).avg, 0) / ratedTenants.length).toFixed(2)
+    : '-';
+
+  const barsHtml = list.map(t => {
+    const rt = getTenantRating(t.id);
+    const val = rt.count ? rt.avg : 0;
+    const pct = (val / 5) * 100;
+    return `
+      <div class="bar-item">
+        <span class="bar-lbl" style="width:210px;">${escapeHtml(t.code)} — ${escapeHtml(t.name)}</span>
+        <div class="bar-bg"><div class="bar-val ${val >= 4.6 ? 'green' : ''}" style="width:${pct}%"></div></div>
+        <span class="bar-num">${rt.count ? val.toFixed(1) : '-'}</span>
+      </div>`;
+  }).join('');
+
+  const rowsHtml = list.map((t, idx) => {
+    const rt = getTenantRating(t.id);
+    const ss = tenantSurveyStats(t.id);
+    const need = rt.count > 0 && rt.avg < 4.6;
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td>${escapeHtml(t.campus)}</td>
+      <td><strong>${escapeHtml(t.code)}</strong></td>
+      <td>${escapeHtml(t.name)}</td>
+      <td>${rt.count}</td>
+      <td><strong>${rt.count ? rt.avg + '/5' : '-'}</strong></td>
+      <td>${ss.count}</td>
+      <td><strong>${mvFmt(ss.avg)}/5</strong></td>
+      <td><span class="badge ${need ? 'badge-warn' : 'badge-ok'}">${rt.count ? (need ? 'Perlu Ditinjau' : 'Baik') : 'Belum Dinilai'}</span></td>
+    </tr>`;
+  }).join('');
+
+  const html = `
+    <div class="kop">
+      <div>
+        <h1>LAPORAN RINGKASAN MONEV KANTIN UNUSA</h1>
+        <p>Filter Wilayah: <strong>${escapeHtml(STATE.adminCampusFilter)}</strong> • Total ${list.length} Tenant Terdaftar</p>
+      </div>
+      <div style="text-align:right;">
+        <p>Tanggal Cetak: ${dateNow}</p>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi"><small>Total Tenant</small><strong>${list.length}</strong></div>
+      <div class="kpi"><small>Rata-rata Rating</small><strong>★ ${avgAll} / 5</strong></div>
+      <div class="kpi"><small>Total Ulasan</small><strong>${totalRev}</strong></div>
+      <div class="kpi"><small>Total Survei</small><strong>${totalSrv}</strong></div>
+    </div>
+
+    <div class="box">
+      <h3>Grafik Perbandingan Rating Agregat Antar Tenant</h3>
+      ${barsHtml}
+    </div>
+
+    <div class="box">
+      <h3>Rekapitulasi Rapor Performa Tenant</h3>
+      <table>
+        <thead><tr><th>No</th><th>Kampus</th><th>Stan</th><th>Nama Tenant</th><th>Ulasan</th><th>Rating</th><th>Survei</th><th>Skor Survei</th><th>Evaluasi</th></tr></thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+
+    <div class="foot-note">
+      <span>Laporan Ringkasan Eksekutif KANTIN-KU UNUSA</span>
+      <span>Dicetak otomatis melalui Sistem Monev KANTIN-KU</span>
+    </div>
+  `;
+
+  openPrintReportWindow(`Laporan_Monev_Kantin_UNUSA_${STATE.adminCampusFilter}`, html);
 }
 
 // ---------- Tampilan ----------
@@ -303,7 +582,6 @@ function renderRatingDistribution(tenantId) {
 function renderSurveySummary(tenantId, mode) {
   const list = tenantSurveys(tenantId);
   const ss = tenantSurveyStats(tenantId);
-  const recapTab = mode === 'admin' ? `setAdminTab('survey-recap', { monevTenantId: ${Number(tenantId)} })` : `setSellerTab('survey-recap')`;
   const grp = ['penyajian', 'layanan', 'kebersihan', 'kecepatan'].map(g => {
     const v = mvAvg(list.map(s => s[g]));
     return `<div class="bar-row"><span style="width:84px;">${SURVEY_GROUP_LABELS[g]}</span><div class="bar-track"><div class="bar-fill" style="width:${v ? (v / 5) * 100 : 0}%"></div></div><span style="width:34px; text-align:right;">${mvFmt(v)}</span></div>`;
@@ -317,7 +595,6 @@ function renderSurveySummary(tenantId, mode) {
           <h3>Rekapan Survei Kepuasan</h3>
           <p class="mv-sub">${ss.count} responden • skor rata-rata ${mvFmt(ss.avg)}/5</p>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" onclick="${recapTab}">📄 Buka Rekapan (Excel / Sheets)</button>
       </div>
       ${list.length ? `
         <div style="margin-top:14px;">${grp}</div>
@@ -331,12 +608,28 @@ function renderSurveySummary(tenantId, mode) {
 }
 
 // Detail Monev satu tenant (dipakai Admin dan Penjual).
+// Detail Monev satu tenant (dipakai Admin dan Penjual).
 function renderTenantMonev(tenantId, mode) {
   const t = DB.tenants.find(x => x.id === Number(tenantId));
   if (!t) return `<div class="card">Tenant tidak ditemukan.</div>`;
   const rt = getTenantRating(t.id);
   const ss = tenantSurveyStats(t.id);
   const need = rt.count > 0 && rt.avg < 4.6;
+  const activeTab = STATE.monevSubTab || 'reviews';
+  const recapAction = mode === 'admin'
+    ? `setAdminTab('survey-recap', { monevTenantId: ${t.id} })`
+    : `setSellerTab('survey-recap')`;
+
+  const subNavButtons = `
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+      <button type="button" class="btn btn-sm ${activeTab === 'reviews' ? 'btn-primary' : 'btn-outline'}" onclick="STATE.monevSubTab='reviews'; persistSession(); render();">
+        ⭐ Rating & Ulasan
+      </button>
+      <button type="button" class="btn btn-sm ${activeTab === 'survey' ? 'btn-primary' : 'btn-outline'}" onclick="STATE.monevSubTab='survey'; persistSession(); render();">
+        📋 Survei Kepuasan Pelanggan
+      </button>
+    </div>
+  `;
 
   return `
     ${mode === 'admin' ? `
@@ -345,11 +638,19 @@ function renderTenantMonev(tenantId, mode) {
           <span class="badge badge-green">${escapeHtml(t.campus)} • Stan ${escapeHtml(t.code)}</span>
           <h2>${escapeHtml(t.name)}</h2>
           <p>Detail ulasan pembeli, tren rating, dan rekapan survei kepuasan tenant.</p>
+          ${subNavButtons}
         </div>
-        <button type="button" class="btn btn-yellow" onclick="exportTenantExcel(${t.id})">⬇ Unduh Rekapan (Excel)</button>
+        <div class="mv-actions">
+          <button type="button" class="btn btn-primary" onclick="exportTenantPDF(${t.id})">📄 Unduh PDF (Rapor)</button>
+          <button type="button" class="btn btn-yellow" onclick="exportTenantExcel(${t.id})">⬇ Unduh Excel</button>
+        </div>
       </div>` : `
-      <div class="mv-toolbar">
-        <button type="button" class="btn btn-yellow btn-sm" onclick="exportTenantExcel(${t.id})">⬇ Unduh Rekapan (Excel)</button>
+      <div class="mv-toolbar" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        ${subNavButtons}
+        <div class="mv-actions">
+          <button type="button" class="btn btn-primary btn-sm" onclick="exportTenantPDF(${t.id})">📄 Unduh PDF (Rapor)</button>
+          <button type="button" class="btn btn-yellow btn-sm" onclick="exportTenantExcel(${t.id})">⬇ Unduh Excel</button>
+        </div>
       </div>`}
 
     <div class="kpi-grid">
@@ -359,27 +660,37 @@ function renderTenantMonev(tenantId, mode) {
       <div class="kpi-card"><small>Skor Survei</small><h3>${mvFmt(ss.avg)}</h3></div>
     </div>
 
-    <div class="card" style="margin-bottom:20px;">
-      <h3 class="mv-h3">Tren Rating dari Waktu ke Waktu</h3>
-      ${renderTrendChart(t.id)}
-    </div>
-
-    <div class="mv-two-col">
-      <div class="card">
-        <h3 class="mv-h3">Detail Rating &amp; Ulasan Pembeli</h3>
-        ${renderReviewDetailList(t.id)}
-      </div>
+    ${activeTab === 'survey' ? `
       <div style="display:flex; flex-direction:column; gap:20px;">
+        ${renderSurveySummary(t.id, mode)}
+        <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <h3 class="mv-h3" style="margin-bottom:4px;">Tabel Jawaban Lengkap Kuisioner</h3>
+            <p class="mv-sub">Lihat jawaban setiap responden per pertanyaan survei kepuasan pelanggan.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="${recapAction}">📄 Lihat Tabel Lengkap Survei</button>
+        </div>
+      </div>
+    ` : `
+      <div class="card" style="margin-bottom:20px;">
+        <h3 class="mv-h3">Tren Rating dari Waktu ke Waktu</h3>
+        ${renderTrendChart(t.id)}
+      </div>
+
+      <div class="mv-two-col" style="align-items:start;">
+        <div class="card">
+          <h3 class="mv-h3">Detail Rating & Ulasan Pembeli</h3>
+          ${renderReviewDetailList(t.id)}
+        </div>
         <div class="card">
           <h3 class="mv-h3">Distribusi Rating</h3>
           ${renderRatingDistribution(t.id)}
         </div>
-        ${renderSurveySummary(t.id, mode)}
       </div>
-    </div>`;
+    `}`;
 }
 
-// Halaman baru: rekapan survei dalam bentuk lembar kerja (Excel / Google Sheets).
+// Halaman rekapan survei dalam bentuk lembar kerja (Excel).
 function renderSurveyRecapPage(tenantId, mode) {
   const t = DB.tenants.find(x => x.id === Number(tenantId));
   if (!t) return `<div class="card">Tenant tidak ditemukan.</div>`;
@@ -396,11 +707,10 @@ function renderSurveyRecapPage(tenantId, mode) {
         <p>${escapeHtml(t.campus)} • Stan ${escapeHtml(t.code)} • ${ss.count} responden • skor rata-rata ${mvFmt(ss.avg)}/5</p>
       </div>
       <div class="mv-actions">
+        <button type="button" class="btn btn-primary" onclick="exportTenantPDF(${t.id})">📄 Unduh PDF (Rapor)</button>
         <button type="button" class="btn btn-yellow" onclick="exportTenantExcel(${t.id})">⬇ Unduh Excel (.xlsx)</button>
-        <button type="button" class="btn btn-outline" onclick="openInGoogleSheets('tenant', ${t.id})">📋 Buka di Google Sheets</button>
       </div>
     </div>
-    <p class="mv-note" style="margin:-8px 0 14px;">Tombol Google Sheets menyalin data lalu membuka spreadsheet baru — klik sel A1 dan tekan Ctrl+V.</p>
 
     ${list.length ? `
       <div class="sheet-wrap">
