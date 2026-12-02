@@ -3,9 +3,9 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 01, 2026 at 07:44 AM
--- Server version: 10.4.32-MariaDB
--- PHP Version: 8.2.12
+-- Waktu pembuatan: 30 Nov 2026 pada 04.01
+-- Versi server: 10.4.32-MariaDB
+-- Versi PHP: 8.2.12
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -24,7 +24,7 @@ SET time_zone = "+00:00";
 -- --------------------------------------------------------
 
 --
--- Table structure for table `floorplan_items`
+-- Struktur dari tabel `floorplan_items`
 --
 
 CREATE TABLE `floorplan_items` (
@@ -41,53 +41,51 @@ CREATE TABLE `floorplan_items` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `floorplan_items`
+-- Dumping data untuk tabel `floorplan_items`
 --
 
 INSERT INTO `floorplan_items` (`id`, `campus`, `item_type`, `tenant_id`, `label`, `pos_x`, `pos_y`, `width`, `height`, `orient`) VALUES
-(1, 'Kampus A', 'stall', NULL, 'Kantin 1', 0, 0, 3, 3, ''),
-(2, 'Kampus A', 'stall', NULL, 'Kantin 2', 3, 0, 3, 3, ''),
-(3, 'Kampus A', 'stall', 30, 'Kantin 3', 6, 0, 3, 3, ''),
-(4, 'Kampus A', 'stall', 28, 'Kantin 4', 9, 0, 3, 3, ''),
-(5, 'Kampus A', 'stall', 23, 'Kantin 5', 12, 0, 3, 3, ''),
-(6, 'Kampus A', 'stall', 27, 'Kantin 6', 15, 0, 3, 3, ''),
-(7, 'Kampus A', 'stall', 20, 'Kantin 7', 18, 0, 3, 3, ''),
-(8, 'Kampus A', 'stall', 21, 'Kantin 8', 21, 0, 3, 3, ''),
-(9, 'Kampus A', 'stall', 22, 'Kantin 9', 24, 0, 3, 3, ''),
-(10, 'Kampus A', 'door', NULL, 'Pintu Masuk/Keluar', 0, 3, 5, 2, 'left'),
-(11, 'Kampus A', 'door', NULL, 'Pintu Masuk/Keluar', 22, 3, 5, 2, 'right'),
-(12, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 0, 5, 6, 3, 'v'),
-(13, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 7, 5, 6, 3, 'v'),
-(14, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 14, 5, 6, 3, 'v'),
-(15, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 21, 5, 6, 3, 'v'),
-(16, 'Kampus B', 'stall', 31, 'Kantin 1', 0, 0, 4, 3, ''),
-(17, 'Kampus B', 'stall', 32, 'Kantin 2', 4, 0, 4, 3, ''),
-(18, 'Kampus B', 'stall', 33, 'Kantin 3', 8, 0, 4, 3, ''),
-(19, 'Kampus B', 'stall', 25, 'Kantin 4', 12, 0, 4, 3, ''),
-(20, 'Kampus B', 'stall', 19, 'Kantin 5', 0, 10, 4, 3, ''),
-(21, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 0, 4, 3, 3, 'v'),
-(22, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 4, 4, 3, 3, 'v'),
-(23, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 8, 4, 3, 3, 'v'),
-(24, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 12, 4, 3, 3, 'v'),
-(25, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 16, 4, 3, 3, 'v'),
-(26, 'Kampus B', 'door', NULL, 'Pintu Masuk/Keluar', 20, 4, 4, 3, 'down'),
-(27, 'Kampus C', 'stall', 34, 'Kantin 1', 15, 1, 3, 3, ''),
-(28, 'Kampus C', 'stall', 35, 'Kantin 2', 11, 1, 3, 3, ''),
-(29, 'Kampus C', 'stall', 26, 'Kantin 3', 19, 1, 3, 3, ''),
-(30, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 2, 1, 3, 3, 'v'),
-(31, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 6, 1, 3, 3, 'v'),
-(32, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 2, 5, 3, 3, 'v'),
-(33, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 6, 5, 3, 3, 'v'),
-(34, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 10, 6, 5, 2, 'h'),
-(35, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 15, 6, 5, 2, 'h'),
-(36, 'Kampus C', 'door', NULL, 'Pintu Masuk/Keluar', 20, 5, 4, 3, 'down'),
-(38, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 5, 12, 6, 2, 'v'),
-(39, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 5, 10, 6, 2, 'v');
+(37, 'Kampus A', 'stall', 20, 'Kantin 1', 0, 0, 3, 3, ''),
+(38, 'Kampus A', 'stall', 21, 'Kantin 2', 3, 0, 3, 3, ''),
+(39, 'Kampus A', 'stall', 22, 'Kantin 3', 6, 0, 3, 3, ''),
+(40, 'Kampus A', 'stall', 23, 'Kantin 4', 9, 0, 3, 3, ''),
+(41, 'Kampus A', 'stall', 27, 'Kantin 5', 12, 0, 3, 3, ''),
+(42, 'Kampus A', 'stall', 28, 'Kantin 6', 15, 0, 3, 3, ''),
+(43, 'Kampus A', 'stall', 30, 'Kantin 7', 18, 0, 3, 3, ''),
+(44, 'Kampus A', 'stall', NULL, 'Kantin 8', 21, 0, 3, 3, ''),
+(45, 'Kampus A', 'stall', NULL, 'Kantin 9', 24, 0, 3, 3, ''),
+(46, 'Kampus A', 'door', NULL, 'Pintu Masuk/Keluar', 0, 3, 5, 2, 'left'),
+(47, 'Kampus A', 'door', NULL, 'Pintu Masuk/Keluar', 22, 3, 5, 2, 'right'),
+(48, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 2, 5, 5, 6, 'v'),
+(49, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 8, 5, 5, 6, 'v'),
+(50, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 14, 5, 5, 6, 'v'),
+(51, 'Kampus A', 'tables', NULL, 'Meja, Kursi', 20, 5, 5, 6, 'v'),
+(52, 'Kampus B', 'stall', 31, 'Kantin 1', 0, 0, 4, 3, ''),
+(53, 'Kampus B', 'stall', 32, 'Kantin 2', 4, 0, 4, 3, ''),
+(54, 'Kampus B', 'stall', 33, 'Kantin 3', 8, 0, 4, 3, ''),
+(55, 'Kampus B', 'stall', 25, 'Kantin 4', 12, 0, 4, 3, ''),
+(56, 'Kampus B', 'stall', 19, 'Kantin 5', 16, 0, 4, 3, ''),
+(57, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 0, 4, 3, 6, 'v'),
+(58, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 4, 4, 3, 6, 'v'),
+(59, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 8, 4, 3, 6, 'v'),
+(60, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 12, 4, 3, 6, 'v'),
+(61, 'Kampus B', 'tables', NULL, 'Meja, Kursi', 16, 4, 3, 6, 'v'),
+(62, 'Kampus B', 'door', NULL, 'Pintu Masuk/Keluar', 20, 4, 4, 5, 'down'),
+(63, 'Kampus C', 'stall', 34, 'Kantin 1', 11, 1, 3, 3, ''),
+(64, 'Kampus C', 'stall', 35, 'Kantin 2', 15, 1, 3, 3, ''),
+(65, 'Kampus C', 'stall', 26, 'Kantin 3', 19, 1, 3, 3, ''),
+(66, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 0, 0, 4, 5, 'v'),
+(67, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 5, 0, 4, 5, 'v'),
+(68, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 0, 6, 4, 5, 'v'),
+(69, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 5, 6, 4, 5, 'v'),
+(70, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 10, 7, 4, 3, 'h'),
+(71, 'Kampus C', 'tables', NULL, 'Meja, Kursi', 15, 7, 4, 3, 'h'),
+(72, 'Kampus C', 'door', NULL, 'Pintu Masuk/Keluar', 20, 5, 4, 5, 'down');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `floorplan_settings`
+-- Struktur dari tabel `floorplan_settings`
 --
 
 CREATE TABLE `floorplan_settings` (
@@ -97,18 +95,18 @@ CREATE TABLE `floorplan_settings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `floorplan_settings`
+-- Dumping data untuk tabel `floorplan_settings`
 --
 
 INSERT INTO `floorplan_settings` (`campus`, `grid_cols`, `grid_rows`) VALUES
-('Kampus A', 27, 9),
-('Kampus B', 24, 15),
-('Kampus C', 24, 9);
+('Kampus A', 27, 11),
+('Kampus B', 24, 10),
+('Kampus C', 24, 11);
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `menus`
+-- Struktur dari tabel `menus`
 --
 
 CREATE TABLE `menus` (
@@ -125,18 +123,17 @@ CREATE TABLE `menus` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `menus`
+-- Dumping data untuk tabel `menus`
 --
 
 INSERT INTO `menus` (`id`, `tenant_id`, `name`, `category`, `price`, `description`, `image_url`, `status`, `is_verified`, `created_at`) VALUES
 (22, 19, 'Nasi Campur', 'Makanan', 12000.00, 'lauk bisa pilih ikan, ayam, telur', NULL, 'Aktif', 1, '2026-11-27 14:44:17'),
-(23, 19, 'Es Teh Manis', 'Minuman', 3000.00, 'es teh segar butuh saat cuaca panas', NULL, 'Aktif', 1, '2026-11-27 14:48:24'),
-(24, 20, 'Es Jus (Jambu, Melon, Jeruk, dan Wortel)', 'Minuman', 5000.00, 'mulai 5000 dapat kesegaran dan kenikmatan untuk vitamin', NULL, 'Aktif', 1, '2026-11-28 14:21:51');
+(23, 19, 'Es Teh Manis', 'Minuman', 3000.00, 'es teh segar butuh saat cuaca panas', NULL, 'Aktif', 1, '2026-11-27 14:48:24');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `reviews`
+-- Struktur dari tabel `reviews`
 --
 
 CREATE TABLE `reviews` (
@@ -156,18 +153,16 @@ CREATE TABLE `reviews` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `reviews`
+-- Dumping data untuk tabel `reviews`
 --
 
 INSERT INTO `reviews` (`id`, `tenant_id`, `menu_id`, `user_id`, `user_name`, `rating`, `rasa_makanan`, `penyajian_makanan`, `kebersihan_makanan`, `porsi_makanan`, `kesesuaian_harga`, `comment`, `created_at`) VALUES
-(6, 19, 22, 1, 'IRSYAD PRASISTA R.', 5, 'Enak', 'Rapi', 'Bersih', 'Pas', 'Sesuai', 'enak banget bikin kenyang', '2026-11-27 14:49:53'),
-(7, 20, 24, 5, 'MUHAMMAD ILHAM ARDIANSYAH', 5, 'Enak', 'Rapi', 'Bersih', 'Pas', 'Sesuai', 'segar dan enak sekali', '2026-11-28 14:51:03'),
-(8, 20, 24, 1, 'IRSYAD PRASISTA R.', 4, 'Enak', 'Cukup', 'Bersih', 'Pas', 'Cukup', 'masih ada yang kurang tapi gpp udh enak kokk', '2026-11-30 03:05:33');
+(6, 19, 22, 1, 'IRSYAD PRASISTA R.', 5, 'Enak', 'Rapi', 'Bersih', 'Pas', 'Sesuai', 'enak banget bikin kenyang', '2026-11-27 14:49:53');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `surveys`
+-- Struktur dari tabel `surveys`
 --
 
 CREATE TABLE `surveys` (
@@ -179,24 +174,21 @@ CREATE TABLE `surveys` (
   `skor_layanan` tinyint(4) NOT NULL CHECK (`skor_layanan` between 1 and 5),
   `skor_kebersihan` tinyint(4) NOT NULL CHECK (`skor_kebersihan` between 1 and 5),
   `skor_kecepatan` tinyint(4) NOT NULL CHECK (`skor_kecepatan` between 1 and 5),
-  `answers` longtext DEFAULT NULL,
-  `jawaban` text DEFAULT NULL,
   `saran` text DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `surveys`
+-- Dumping data untuk tabel `surveys`
 --
 
-INSERT INTO `surveys` (`id`, `tenant_id`, `user_id`, `user_name`, `skor_penyajian`, `skor_layanan`, `skor_kebersihan`, `skor_kecepatan`, `answers`, `jawaban`, `saran`, `created_at`) VALUES
-(3, 19, 1, 'IRSYAD PRASISTA R.', 4, 5, 3, 5, NULL, NULL, 'okee sip dah buat cak min', '2026-11-27 14:50:32'),
-(4, 20, 5, 'MUHAMMAD ILHAM ARDIANSYAH', 5, 5, 5, 5, NULL, NULL, 'Semangat jualannya Ibuu!!', '2026-11-30 11:10:34');
+INSERT INTO `surveys` (`id`, `tenant_id`, `user_id`, `user_name`, `skor_penyajian`, `skor_layanan`, `skor_kebersihan`, `skor_kecepatan`, `saran`, `created_at`) VALUES
+(3, 19, 1, 'IRSYAD PRASISTA R.', 4, 5, 3, 5, 'okee sip dah buat cak min', '2026-11-27 14:50:32');
 
 -- --------------------------------------------------------
 
 --
--- Table structure for table `tenants`
+-- Struktur dari tabel `tenants`
 --
 
 CREATE TABLE `tenants` (
@@ -214,7 +206,7 @@ CREATE TABLE `tenants` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `tenants`
+-- Dumping data untuk tabel `tenants`
 --
 
 INSERT INTO `tenants` (`id`, `code`, `campus`, `name`, `category`, `owner_name`, `operating_hours`, `description`, `images`, `status`, `created_at`) VALUES
@@ -237,7 +229,7 @@ INSERT INTO `tenants` (`id`, `code`, `campus`, `name`, `category`, `owner_name`,
 -- --------------------------------------------------------
 
 --
--- Table structure for table `users`
+-- Struktur dari tabel `users`
 --
 
 CREATE TABLE `users` (
@@ -253,7 +245,7 @@ CREATE TABLE `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Dumping data for table `users`
+-- Dumping data untuk tabel `users`
 --
 
 INSERT INTO `users` (`id`, `username`, `email`, `google_id`, `password_hash`, `full_name`, `role`, `tenant_id`, `created_at`) VALUES
@@ -261,15 +253,14 @@ INSERT INTO `users` (`id`, `username`, `email`, `google_id`, `password_hash`, `f
 (2, 'warungbusiti', 'siti.aminah@kantin.unusa.ac.id', NULL, '123456', 'Siti Aminah', 'penjual', NULL, '2026-11-27 08:12:19'),
 (3, 'adminkantin', 'admin@unusa.ac.id', NULL, 'admin123', 'Admin Kantin UNUSA', 'admin', NULL, '2026-11-27 08:12:19'),
 (4, 'syamdhin', 'syam@gmail.com', NULL, 'qwerty', 'DHIN SYAMSUDIN', 'pembeli', NULL, '2026-11-27 08:46:36'),
-(5, 'ilhamgod', 'ilhamgod@gmail.com', NULL, '123rty', 'MUHAMMAD ILHAM ARDIANSYAH', 'pembeli', NULL, '2026-11-28 09:08:44'),
-(6, 'irsyadpr25', 'irsyadpr25@gmail.com', '114162831907945055810', NULL, 'BANH ICAD', 'pembeli', NULL, '2026-12-01 03:31:46');
+(5, 'ilhamgod', 'ilhamgod@gmail.com', NULL, '$2y$10$z/eSLEwxsGWQwfMgDQ9pl.mOIEoza5oAXRpQ4ufZhvV4hA4nNPAXu', 'MUHAMMAD ILHAM ARDIANSYAH', 'pembeli', NULL, '2026-11-28 09:08:44');
 
 --
 -- Indexes for dumped tables
 --
 
 --
--- Indexes for table `floorplan_items`
+-- Indeks untuk tabel `floorplan_items`
 --
 ALTER TABLE `floorplan_items`
   ADD PRIMARY KEY (`id`),
@@ -277,20 +268,20 @@ ALTER TABLE `floorplan_items`
   ADD KEY `idx_fp_tenant` (`tenant_id`);
 
 --
--- Indexes for table `floorplan_settings`
+-- Indeks untuk tabel `floorplan_settings`
 --
 ALTER TABLE `floorplan_settings`
   ADD PRIMARY KEY (`campus`);
 
 --
--- Indexes for table `menus`
+-- Indeks untuk tabel `menus`
 --
 ALTER TABLE `menus`
   ADD PRIMARY KEY (`id`),
   ADD KEY `fk_menu_tenant` (`tenant_id`);
 
 --
--- Indexes for table `reviews`
+-- Indeks untuk tabel `reviews`
 --
 ALTER TABLE `reviews`
   ADD PRIMARY KEY (`id`),
@@ -299,7 +290,7 @@ ALTER TABLE `reviews`
   ADD KEY `fk_rev_user` (`user_id`);
 
 --
--- Indexes for table `surveys`
+-- Indeks untuk tabel `surveys`
 --
 ALTER TABLE `surveys`
   ADD PRIMARY KEY (`id`),
@@ -307,14 +298,14 @@ ALTER TABLE `surveys`
   ADD KEY `fk_srv_user` (`user_id`);
 
 --
--- Indexes for table `tenants`
+-- Indeks untuk tabel `tenants`
 --
 ALTER TABLE `tenants`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `code` (`code`);
 
 --
--- Indexes for table `users`
+-- Indeks untuk tabel `users`
 --
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
@@ -324,63 +315,63 @@ ALTER TABLE `users`
   ADD KEY `fk_user_tenant` (`tenant_id`);
 
 --
--- AUTO_INCREMENT for dumped tables
+-- AUTO_INCREMENT untuk tabel yang dibuang
 --
 
 --
--- AUTO_INCREMENT for table `floorplan_items`
+-- AUTO_INCREMENT untuk tabel `floorplan_items`
 --
 ALTER TABLE `floorplan_items`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=41;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=73;
 
 --
--- AUTO_INCREMENT for table `menus`
+-- AUTO_INCREMENT untuk tabel `menus`
 --
 ALTER TABLE `menus`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=25;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
 
 --
--- AUTO_INCREMENT for table `reviews`
+-- AUTO_INCREMENT untuk tabel `reviews`
 --
 ALTER TABLE `reviews`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
 
 --
--- AUTO_INCREMENT for table `surveys`
+-- AUTO_INCREMENT untuk tabel `surveys`
 --
 ALTER TABLE `surveys`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
--- AUTO_INCREMENT for table `tenants`
+-- AUTO_INCREMENT untuk tabel `tenants`
 --
 ALTER TABLE `tenants`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=36;
 
 --
--- AUTO_INCREMENT for table `users`
+-- AUTO_INCREMENT untuk tabel `users`
 --
 ALTER TABLE `users`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
--- Constraints for dumped tables
+-- Ketidakleluasaan untuk tabel pelimpahan (Dumped Tables)
 --
 
 --
--- Constraints for table `floorplan_items`
+-- Ketidakleluasaan untuk tabel `floorplan_items`
 --
 ALTER TABLE `floorplan_items`
   ADD CONSTRAINT `fk_fp_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE SET NULL;
 
 --
--- Constraints for table `menus`
+-- Ketidakleluasaan untuk tabel `menus`
 --
 ALTER TABLE `menus`
   ADD CONSTRAINT `fk_menu_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE;
 
 --
--- Constraints for table `reviews`
+-- Ketidakleluasaan untuk tabel `reviews`
 --
 ALTER TABLE `reviews`
   ADD CONSTRAINT `fk_rev_menu` FOREIGN KEY (`menu_id`) REFERENCES `menus` (`id`) ON DELETE CASCADE,
@@ -388,14 +379,14 @@ ALTER TABLE `reviews`
   ADD CONSTRAINT `fk_rev_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
--- Constraints for table `surveys`
+-- Ketidakleluasaan untuk tabel `surveys`
 --
 ALTER TABLE `surveys`
   ADD CONSTRAINT `fk_srv_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE CASCADE,
   ADD CONSTRAINT `fk_srv_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE;
 
 --
--- Constraints for table `users`
+-- Ketidakleluasaan untuk tabel `users`
 --
 ALTER TABLE `users`
   ADD CONSTRAINT `fk_user_tenant` FOREIGN KEY (`tenant_id`) REFERENCES `tenants` (`id`) ON DELETE SET NULL;
